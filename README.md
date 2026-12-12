@@ -20,11 +20,15 @@ Depois de qualquer mudança, é preciso desativar e reativar o Media Sharing no 
 
 ## Funções
 
-- Lista séries e subpastas com status ativo / parcial / desativado e o contador `ativos / limite`
-- Ativar e desativar em qualquer nível, uma pasta ou várias (segure para selecionar)
-- Corrigir e desfazer nomes de pastas com caracteres que travam o DLNA
-- Reset completo e estado das pastas
-- IP, compartilhamento, usuário e limite configuráveis
+- **Biblioteca:** séries e subpastas (qualquer profundidade) com status visível / parcial / oculto,
+  contador `visíveis / limite`, busca e filtros. Tocar abre a pasta, a chave mostra/oculta e o
+  ícone à esquerda seleciona várias.
+- **Confirmação com impacto:** antes de mover, mostra como fica o contador; passar do limite exige confirmação extra.
+- **Execução item a item:** cada pasta aparece com ok ou com o motivo da falha (ex.: em uso no Deco); dá para parar no meio.
+- **Manutenção:** corrigir e desfazer nomes de pastas com caracteres que travam o DLNA (com prévia),
+  ocultar tudo, reset completo e o estado das pastas no HD.
+- **Configurações:** IP, compartilhamento, usuário, senha (criptografada com o Android Keystore),
+  limite, teste de conexão e tema Sistema / Claro / Escuro.
 
 O mapa de renomeações (`.deco-manager-renames.json`) usa o mesmo formato do script de PC,
 então os dois podem ser usados alternadamente.
@@ -58,6 +62,16 @@ echo "sdk.dir=/caminho/do/android-sdk" > local.properties
 ```sh
 ./gradlew testDebugUnitTest                         # lógica e paths
 DECO_IT=1 ./gradlew testDebugUnitTest               # contra o Deco real, usando o .env (veja os comentários em DecoRepoIntegrationTest)
+```
+
+## Design
+
+O protótipo da interface fica em `system-design/prototipo.html`. As cores vêm de
+`system-design/paleta/gerar.mjs` (Material Color Utilities), que gera o CSS do protótipo e o
+`ui/theme/Palette.kt` do app, e confere o contraste (WCAG AA):
+
+```sh
+cd system-design/paleta && npm install && npm run gerar
 ```
 
 ## Stack

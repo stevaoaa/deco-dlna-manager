@@ -3,7 +3,6 @@ package app.decomanager
 import org.json.JSONObject
 import java.io.File
 
-typealias Log = (String) -> Unit
 typealias Cancelled = () -> Boolean
 
 /**
@@ -20,6 +19,10 @@ class DecoRepo(private val fs: SmbFs, private val cfg: ServerConfig, private val
     var index: MediaIndex? = null
         private set
     var renameMap: LinkedHashMap<String, String> = LinkedHashMap()
+        private set
+
+    /** Motivo da última falha de uma operação de item (mostrado na lista de execução). */
+    var lastError: String? = null
         private set
 
     private val indexFile get() = File(dataDir, "index-${cfg.cacheKey.hashCode()}.json")
@@ -194,6 +197,7 @@ class DecoRepo(private val fs: SmbFs, private val cfg: ServerConfig, private val
     private fun tryMove(src: String, dest: String): Boolean = try {
         fs.move(src, dest); true
     } catch (e: Exception) {
+        lastError = smbReason(e)
         false
     }
 
@@ -224,10 +228,11 @@ class DecoRepo(private val fs: SmbFs, private val cfg: ServerConfig, private val
         val src = if (activate) Area.ARQUIVO else Area.VIDEOS
         val dst = if (activate) Area.VIDEOS else Area.ARQUIVO
         val both = listOf(Area.VIDEOS, Area.ARQUIVO)
+        lastError = null
 
         if (item.isLoose) {
             val srcDir = smbPath(src, levelPath)
-            val entries = fs.listOrNull(srcDir) ?: return false
+            val entries = fs.listOrNull(srcDir) ?: return fail("Pasta não encontrada no HD")
             fs.mkdirs(smbPath(dst, levelPath))
             var moved = 0
             for (e in entries) {
@@ -238,13 +243,13 @@ class DecoRepo(private val fs: SmbFs, private val cfg: ServerConfig, private val
             refreshLoose(levelPath, both)
             updateIndex { _, dirs -> addDirChain(dirs, dst, levelPath) }
             pruneUp(src, levelPath)
-            return moved > 0
+            return moved > 0 || fail(lastError ?: "Nenhum arquivo movido")
         }
 
         val rel = joinRel(levelPath, item.name)
         val s = smbPath(src, rel)
         val d = smbPath(dst, rel)
-        if (!fs.exists(s)) return false
+        if (!fs.exists(s)) return fail("Pasta não encontrada no HD (rode um novo scan)")
         val ok = if (!fs.exists(d)) {
             fs.mkdirs(parentShare(d))
             tryMove(s, d)
@@ -255,7 +260,12 @@ class DecoRepo(private val fs: SmbFs, private val cfg: ServerConfig, private val
         refreshSubtree(rel, both)
         updateIndex { _, dirs -> addDirChain(dirs, dst, levelPath) }
         pruneUp(src, levelPath)
-        return ok
+        return ok || fail(lastError ?: "Nada foi movido")
+    }
+
+    private fun fail(reason: String): Boolean {
+        lastError = reason
+        return false
     }
 
     fun persist() = saveIndex()
@@ -300,23 +310,16 @@ class DecoRepo(private val fs: SmbFs, private val cfg: ServerConfig, private val
             }
     }
 
-    fun applyFix(plan: List<RenamePlan>, log: Log): Int {
+    /** Renomeia uma pasta e registra no mapa (salvo a cada item: se parar no meio, o mapa continua certo). */
+    fun fixOne(p: RenamePlan): Boolean {
+        lastError = null
+        if (!tryMove(p.oldPath, p.newPath)) return false
         val map = loadRenameMap()
-        var ok = 0
-        for (p in plan) {
-            if (tryMove(p.oldPath, p.newPath)) {
-                map[pcPathOf(p.newPath)] = pcPathOf(p.oldPath)
-                val (a, oldRel) = areaRelOf(p.oldPath)!!
-                renamePrefixInIndex(a, oldRel, areaRelOf(p.newPath)!!.second)
-                log("📝 ${p.oldName} → ${p.newName}… ok")
-                ok++
-            } else {
-                log("📝 ${p.oldName} → ${p.newName}… falhou")
-            }
-        }
-        if (ok > 0) saveRenameMap(map)
-        saveIndex()
-        return ok
+        map[pcPathOf(p.newPath)] = pcPathOf(p.oldPath)
+        saveRenameMap(map)
+        val (a, oldRel) = areaRelOf(p.oldPath)!!
+        renamePrefixInIndex(a, oldRel, areaRelOf(p.newPath)!!.second)
+        return true
     }
 
     data class UnfixEntry(val newPath: String, val oldPath: String, val exists: Boolean)
@@ -330,99 +333,48 @@ class DecoRepo(private val fs: SmbFs, private val cfg: ServerConfig, private val
     }
 
     /**
-     * Desfaz renomeações, das mais rasas pras mais fundas. A existência é checada
-     * na hora (restaurar a pasta-pai pode "ressuscitar" o caminho de uma filha).
+     * Desfaz uma renomeação. Chame na ordem de [planUnfix] (mais rasas primeiro): a existência
+     * é checada na hora, porque restaurar a pasta-pai muda o caminho das filhas.
      */
-    fun applyUnfix(log: Log): Int {
+    fun unfixOne(e: UnfixEntry): Boolean {
+        lastError = null
+        if (!fs.exists(e.newPath)) return fail("Pasta não existe mais")
+        if (fs.exists(e.oldPath)) return fail("Já existe uma pasta com o nome original")
+        if (!tryMove(e.newPath, e.oldPath)) return false
         val map = loadRenameMap()
-        val ordered = map.entries.sortedBy { depthOf(it.key) }.map { it.key to it.value }
-        var ok = 0
-        for ((newPc, oldPc) in ordered) {
-            val n = sharePathOfPc(newPc)
-            val o = sharePathOfPc(oldPc)
-            if (!fs.exists(n)) continue
-            if (tryMove(n, o)) {
-                map.remove(newPc)
-                areaRelOf(n)?.let { (a, nr) -> areaRelOf(o)?.let { renamePrefixInIndex(a, nr, it.second) } }
-                log("📝 ${baseName(n)} → ${baseName(o)}… ok")
-                ok++
-            } else {
-                log("📝 ${baseName(n)} → ${baseName(o)}… falhou")
-            }
-        }
+        map.remove(pcPathOf(e.newPath))
         saveRenameMap(map)
-        saveIndex()
-        return ok
+        areaRelOf(e.newPath)?.let { (a, nr) -> areaRelOf(e.oldPath)?.let { renamePrefixInIndex(a, nr, it.second) } }
+        return true
     }
 
     fun clearRenameMap() = saveRenameMap(emptyMap())
 
     // ── Reset ────────────────────────────────────────────────────
 
-    /** Reset completo: desfaz renomeações e move tudo de .Arquivo/ pra Videos/. */
-    fun resetAll(cancelled: Cancelled, log: Log) {
-        log("[1/2] Restaurando nomes…")
-        val n = applyUnfix { log("   $it") }
-        log("   ✔ $n nome(s) restaurado(s)")
-
-        log("[2/2] Movendo .Arquivo/ → Videos/…")
-        var series = 0
-        var merged = 0
-        for (e in fs.listOrNull(Area.ARQUIVO.root).orEmpty().sortedBy { it.name.lowercase() }) {
-            if (cancelled()) break
-            val src = smbPath(Area.ARQUIVO, e.name)
-            val dest = smbPath(Area.VIDEOS, e.name)
-            if (e.isDir) {
-                if (!fs.exists(dest)) {
-                    val ok = tryMove(src, dest)
-                    log("   📂 ${e.name}… ${if (ok) "ok" else "falhou"}")
-                    if (ok) series++
-                } else {
-                    val m = mergeMoveTree(src, dest)
-                    log("   📂 ${e.name} (mesclando)… $m arquivo(s)")
-                    merged += m
-                    if (m > 0) series++
-                }
-            } else if (isVideo(e.name) && !fs.exists(dest)) {
-                if (tryMove(src, dest)) merged++
-            }
-        }
-        log("   ✔ $series série(s), $merged arquivo(s) mesclado(s)")
+    /** Itens de .Arquivo/ que o reset move de volta para Videos/: cada pasta e, juntos, os vídeos soltos. */
+    fun resetEntries(): List<String> {
+        val entries = fs.listOrNull(Area.ARQUIVO.root).orEmpty()
+        val dirs = entries.filter { it.isDir && !it.name.startsWith('.') }.map { it.name }.sortedBy { it.lowercase() }
+        val loose = entries.any { !it.isDir && isVideo(it.name) }
+        return if (loose) dirs + MediaIndex.LOOSE_NAME else dirs
     }
 
-    // ── Info ─────────────────────────────────────────────────────
-
-    fun info(): List<String> {
-        val idx = index ?: return listOf("Sem dados — faça um scan.")
-        val out = ArrayList<String>()
-        for (area in Area.entries) {
-            val files = idx.files.filter { it.area == area }
-            if (files.isEmpty()) {
-                out += "${area.root}/ — vazio"
-                out += ""
-                continue
+    /** Move um item de [resetEntries] para Videos/, mesclando se já existir lá. */
+    fun resetOne(name: String): Boolean {
+        lastError = null
+        if (name == MediaIndex.LOOSE_NAME) {
+            var ok = true
+            for (e in fs.listOrNull(Area.ARQUIVO.root).orEmpty()) {
+                if (e.isDir || !isVideo(e.name)) continue
+                val dest = smbPath(Area.VIDEOS, e.name)
+                if (!fs.exists(dest) && !tryMove(smbPath(Area.ARQUIVO, e.name), dest)) ok = false
             }
-            out += "${area.root}/ — ${files.size} vídeo(s), ${humanSize(files.sumOf { it.size })}"
-            files.groupingBy { it.rel.substringBefore('/').let { t -> if (t == it.rel) "(raiz)" else t } }
-                .eachCount().toSortedMap(String.CASE_INSENSITIVE_ORDER)
-                .forEach { (folder, c) -> out += "   $folder: $c arquivo(s)" }
-            out += ""
+            return ok
         }
-        val map = loadRenameMap()
-        renameMap = map
-        if (map.isNotEmpty()) {
-            out += "Renomeações ativas:"
-            map.forEach { (newPc, oldPc) ->
-                val ok = if (fs.exists(sharePathOfPc(newPc))) "✔" else "✘"
-                out += "   $ok ${baseName(oldPc)} → ${baseName(newPc)}"
-            }
-        }
-        return out
-    }
-
-    private fun humanSize(bytes: Long): String {
-        val gb = bytes / (1024.0 * 1024.0 * 1024.0)
-        return if (gb >= 1) String.format(java.util.Locale("pt", "BR"), "%.1f GB", gb)
-        else String.format(java.util.Locale("pt", "BR"), "%.0f MB", bytes / (1024.0 * 1024.0))
+        val src = smbPath(Area.ARQUIVO, name)
+        val dest = smbPath(Area.VIDEOS, name)
+        if (!fs.exists(dest)) return tryMove(src, dest)
+        return mergeMoveTree(src, dest) > 0 || !fs.exists(src) || fail(lastError ?: "Nada foi mesclado")
     }
 }

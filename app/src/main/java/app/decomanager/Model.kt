@@ -165,3 +165,15 @@ data class MediaIndex(
         }
     }
 }
+
+private val PT_BR = java.util.Locale.forLanguageTag("pt-BR")
+
+/** Tamanho em GB (ou MB, se pequeno), no formato brasileiro. */
+fun humanSize(bytes: Long): String {
+    val gb = bytes / (1024.0 * 1024.0 * 1024.0)
+    return if (gb >= 1) String.format(PT_BR, "%.1f GB", gb)
+    else String.format(PT_BR, "%.0f MB", bytes / (1024.0 * 1024.0))
+}
+
+/** Número com separador de milhar brasileiro (5.600). */
+fun fmtCount(n: Int): String = String.format(PT_BR, "%,d", n)

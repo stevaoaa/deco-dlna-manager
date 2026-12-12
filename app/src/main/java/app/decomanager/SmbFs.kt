@@ -1,5 +1,6 @@
 package app.decomanager
 
+import com.hierynomus.mserref.NtStatus
 import com.hierynomus.msdtyp.AccessMask
 import com.hierynomus.msfscc.FileAttributes
 import com.hierynomus.mssmb2.SMB2CreateDisposition
@@ -192,4 +193,24 @@ class SmbFs(private val cfg: ServerConfig) : Closeable {
         disconnect()
         runCatching { client.close() }
     }
+}
+
+/** Motivo legível de uma falha de SMB, para mostrar ao lado do item que falhou. */
+fun smbReason(e: Throwable): String {
+    if (e is SMBApiException) {
+        return when (e.status) {
+            NtStatus.STATUS_SHARING_VIOLATION -> "Em uso no Deco (alguém assistindo?)"
+            NtStatus.STATUS_ACCESS_DENIED -> "Sem permissão no compartilhamento"
+            NtStatus.STATUS_OBJECT_NAME_COLLISION -> "Já existe um item com esse nome no destino"
+            NtStatus.STATUS_OBJECT_NAME_NOT_FOUND, NtStatus.STATUS_OBJECT_PATH_NOT_FOUND -> "Não encontrado no HD (rode um novo scan)"
+            NtStatus.STATUS_DISK_FULL -> "HD cheio"
+            else -> e.status.name
+        }
+    }
+    var c: Throwable? = e
+    while (c != null) {
+        if (c is java.io.IOException && c !is SMBApiException) return "Conexão com o Deco caiu"
+        c = c.cause
+    }
+    return e.message ?: e.toString()
 }
