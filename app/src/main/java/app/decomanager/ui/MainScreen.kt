@@ -44,6 +44,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -180,7 +181,7 @@ fun MainScreen(vm: MainViewModel) {
         snackbarHost = { SnackbarHost(snackbar) },
     ) { pad ->
         PullToRefreshBox(
-            isRefreshing = ui.scanning,
+            isRefreshing = false,
             onRefresh = vm::rescan,
             modifier = Modifier.fillMaxSize().padding(pad),
         ) {
@@ -262,11 +263,11 @@ private fun ToolsMenu(
         }
         entry(if (atRoot) "Desativar todas" else "Desativar tudo deste nível") { vm.requestDeactivateAll() }()
         HorizontalDivider()
-        entry("📝 Corrigir nomes de pastas") { vm.fixNames() }()
-        entry("↩ Desfazer renomeações") { vm.unfixNames() }()
+        entry("Corrigir nomes de pastas") { vm.fixNames() }()
+        entry("Desfazer renomeações") { vm.unfixNames() }()
         HorizontalDivider()
-        entry("ℹ Estado das pastas") { vm.showInfo() }()
-        entry("⟲ Reset completo") { vm.requestReset() }()
+        entry("Estado das pastas") { vm.showInfo() }()
+        entry("Reset completo") { vm.requestReset() }()
         HorizontalDivider()
         entry("Abrir app do Deco", needsIdle = false) { onOpenDeco() }()
         entry("Configurações", needsIdle = false) { onSettings() }()
@@ -402,8 +403,11 @@ private fun ItemRow(
     val dim = !item.fullyActive && !item.partial
     ListItem(
         modifier = Modifier
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .then(if (selected) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier),
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+        colors = ListItemDefaults.colors(
+            containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer
+            else MaterialTheme.colorScheme.surface,
+        ),
         leadingContent = {
             if (selecting) Checkbox(checked = selected, onCheckedChange = { onClick() })
             else StatusDot(item)
@@ -483,7 +487,7 @@ private fun TaskDialog(t: TaskUi, onCancel: () -> Unit, onClose: () -> Unit) {
                     Spacer(Modifier.size(8.dp))
                 }
                 val listState = rememberLazyListState()
-                LaunchedEffect(t.lines.size) { if (t.lines.isNotEmpty()) listState.animateScrollToItem(t.lines.lastIndex) }
+                LaunchedEffect(t.lines.size) { if (t.running && t.lines.isNotEmpty()) listState.animateScrollToItem(t.lines.lastIndex) }
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp, max = 420.dp)

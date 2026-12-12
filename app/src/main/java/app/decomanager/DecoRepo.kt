@@ -402,8 +402,7 @@ class DecoRepo(private val fs: SmbFs, private val cfg: ServerConfig, private val
                 out += ""
                 continue
             }
-            val mb = files.sumOf { it.size } / (1024.0 * 1024.0)
-            out += "${area.root}/ — ${files.size} vídeo(s), ${"%,.0f".format(mb)} MB"
+            out += "${area.root}/ — ${files.size} vídeo(s), ${humanSize(files.sumOf { it.size })}"
             files.groupingBy { it.rel.substringBefore('/').let { t -> if (t == it.rel) "(raiz)" else t } }
                 .eachCount().toSortedMap(String.CASE_INSENSITIVE_ORDER)
                 .forEach { (folder, c) -> out += "   $folder: $c arquivo(s)" }
@@ -419,5 +418,11 @@ class DecoRepo(private val fs: SmbFs, private val cfg: ServerConfig, private val
             }
         }
         return out
+    }
+
+    private fun humanSize(bytes: Long): String {
+        val gb = bytes / (1024.0 * 1024.0 * 1024.0)
+        return if (gb >= 1) String.format(java.util.Locale("pt", "BR"), "%.1f GB", gb)
+        else String.format(java.util.Locale("pt", "BR"), "%.0f MB", bytes / (1024.0 * 1024.0))
     }
 }
