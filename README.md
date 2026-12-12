@@ -33,6 +33,18 @@ Depois de qualquer mudança, basta sair e entrar de novo no app de mídia da TV 
 O mapa de renomeações (`.deco-manager-renames.json`) usa o mesmo formato do script de PC,
 então os dois podem ser usados alternadamente.
 
+## Script de PC
+
+`scripts/deco-manager.py` é o script original, que deu origem ao app (guardado para histórico
+e para uso no PC). Ele faz o mesmo pelo terminal, com o HD do Deco montado em `/mnt/deco`, e
+usa o mesmo `.env` e o mesmo mapa de renomeações do app.
+
+```sh
+sudo mkdir -p /mnt/deco
+sudo mount -t cifs //$DECO_HOST/$DECO_SHARE /mnt/deco -o guest,uid=$(id -u),gid=$(id -g)
+python3 scripts/deco-manager.py
+```
+
 ## Build
 
 Requer JDK 17+ e Android SDK (platform `android-37.2`, build-tools 36.1.0).
