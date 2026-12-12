@@ -1,9 +1,17 @@
+# Configuração pessoal (endereço do Deco) — use .env.example como modelo
+.env
+
+# Notas locais do Claude Code
+CLAUDE.md
+
+# Build / Gradle
 .gradle/
 .kotlin/
 build/
 app/build/
 local.properties
 *.apk
+
+# IDE
 .idea/
 *.iml
-.env
