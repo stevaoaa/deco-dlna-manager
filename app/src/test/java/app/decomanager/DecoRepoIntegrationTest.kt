@@ -60,4 +60,41 @@ class DecoRepoIntegrationTest {
         println("índice incremental confere com scan completo (${fresh.size} vídeos)")
         fs.close()
     }
+
+    /** Renomear e desfazer na série falsa; o mapa de renomeações tem que voltar exatamente ao que era. */
+    @Test
+    fun renameAndUndoOnDummySeries() {
+        assumeTrue(System.getenv("DECO_IT") == "1")
+        val cfg = ServerConfig()
+        val fs = SmbFs(cfg)
+        val repo = DecoRepo(fs, cfg, Files.createTempDirectory("deco").toFile())
+        val mapBefore = fs.readText(RENAME_MAP_FILE)
+        val old = smbPath(Area.ARQUIVO, "$T/S02")
+        val new = smbPath(Area.ARQUIVO, "$T/S02-renomeada")
+        try {
+            repo.fullScan({ false }) {}
+            assertTrue(repo.fixOne(DecoRepo.RenamePlan(old, new)))
+            assertTrue(fs.exists(new)); assertFalse(fs.exists(old))
+            assertEquals(pcPathOf(old), repo.renameMap[pcPathOf(new)])
+            assertTrue(repo.index!!.level(T).any { it.name == "S02-renomeada" })
+
+            val entry = repo.planUnfix().first { it.newPath == new }
+            assertTrue(repo.unfixOne(entry))
+            assertTrue(fs.exists(old)); assertFalse(fs.exists(new))
+            assertFalse(repo.renameMap.containsKey(pcPathOf(new)))
+
+            // Desfazer de novo falha com motivo, sem mexer em nada.
+            assertFalse(repo.unfixOne(entry))
+            println("motivo da falha esperada: ${repo.lastError}")
+        } finally {
+            if (fs.exists(new) && !fs.exists(old)) fs.move(new, old)
+            // Deixa o mapa exatamente como estava (inclusive inexistente).
+            when {
+                mapBefore == null -> if (fs.exists(RENAME_MAP_FILE)) fs.rm(RENAME_MAP_FILE)
+                fs.readText(RENAME_MAP_FILE) != mapBefore -> fs.writeText(RENAME_MAP_FILE, mapBefore)
+            }
+            assertEquals("mapa de renomeações alterado", mapBefore, fs.readText(RENAME_MAP_FILE))
+            fs.close()
+        }
+    }
 }

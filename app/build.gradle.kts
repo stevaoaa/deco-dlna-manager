@@ -77,6 +77,7 @@ dependencies {
     implementation("com.hierynomus:smbj:0.15.0")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20250517") // implementação real (o android.jar só tem stubs)
 }
 
 tasks.withType<Test>().configureEach {
