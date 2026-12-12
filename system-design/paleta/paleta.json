@@ -1,0 +1,388 @@
+{
+  "sementes": {
+    "marca": "#3F6FB0",
+    "visivel": "#2E8B57",
+    "parcial": "#D08A00"
+  },
+  "contraste": 0,
+  "temas": {
+    "claro": {
+      "primary": "#3d5f90",
+      "onPrimary": "#ffffff",
+      "primaryContainer": "#d5e3ff",
+      "onPrimaryContainer": "#234777",
+      "secondary": "#555f71",
+      "onSecondary": "#ffffff",
+      "secondaryContainer": "#d9e3f8",
+      "onSecondaryContainer": "#3d4758",
+      "tertiary": "#6e5676",
+      "onTertiary": "#ffffff",
+      "tertiaryContainer": "#f8d8fe",
+      "onTertiaryContainer": "#553f5d",
+      "error": "#ba1a1a",
+      "onError": "#ffffff",
+      "errorContainer": "#ffdad6",
+      "onErrorContainer": "#93000a",
+      "surface": "#f9f9ff",
+      "surfaceDim": "#d9dae0",
+      "surfaceBright": "#f9f9ff",
+      "surfaceContainerLowest": "#ffffff",
+      "surfaceContainerLow": "#f3f3fa",
+      "surfaceContainer": "#ededf4",
+      "surfaceContainerHigh": "#e7e8ee",
+      "surfaceContainerHighest": "#e1e2e9",
+      "onSurface": "#191c20",
+      "onSurfaceVariant": "#43474e",
+      "outline": "#74777f",
+      "outlineVariant": "#c4c6cf",
+      "inverseSurface": "#2e3035",
+      "inverseOnSurface": "#f0f0f7",
+      "inversePrimary": "#a7c8ff",
+      "scrim": "#000000",
+      "visivel": "#006c53",
+      "onVisivel": "#ffffff",
+      "visivelContainer": "#bfecd9",
+      "onVisivelContainer": "#002117",
+      "parcial": "#904d00",
+      "onParcial": "#ffffff",
+      "parcialContainer": "#ffdcc2",
+      "onParcialContainer": "#2e1500"
+    },
+    "escuro": {
+      "primary": "#a7c8ff",
+      "onPrimary": "#03305f",
+      "primaryContainer": "#234777",
+      "onPrimaryContainer": "#d5e3ff",
+      "secondary": "#bdc7dc",
+      "onSecondary": "#273141",
+      "secondaryContainer": "#3d4758",
+      "onSecondaryContainer": "#d9e3f8",
+      "tertiary": "#dbbde2",
+      "onTertiary": "#3e2845",
+      "tertiaryContainer": "#553f5d",
+      "onTertiaryContainer": "#f8d8fe",
+      "error": "#ffb4ab",
+      "onError": "#690005",
+      "errorContainer": "#93000a",
+      "onErrorContainer": "#ffdad6",
+      "surface": "#111318",
+      "surfaceDim": "#111318",
+      "surfaceBright": "#37393e",
+      "surfaceContainerLowest": "#0c0e13",
+      "surfaceContainerLow": "#191c20",
+      "surfaceContainer": "#1d2024",
+      "surfaceContainerHigh": "#282a2f",
+      "surfaceContainerHighest": "#32353a",
+      "onSurface": "#e1e2e9",
+      "onSurfaceVariant": "#c4c6cf",
+      "outline": "#8d9199",
+      "outlineVariant": "#43474e",
+      "inverseSurface": "#e1e2e9",
+      "inverseOnSurface": "#2e3035",
+      "inversePrimary": "#3d5f90",
+      "scrim": "#000000",
+      "visivel": "#63dbb5",
+      "onVisivel": "#00382a",
+      "visivelContainer": "#254e40",
+      "onVisivelContainer": "#81f8d0",
+      "parcial": "#ffb77c",
+      "onParcial": "#4d2700",
+      "parcialContainer": "#623f20",
+      "onParcialContainer": "#ffdcc2"
+    }
+  },
+  "verificacao": {
+    "claro": [
+      {
+        "fg": "onSurface",
+        "bg": "surface",
+        "uso": "texto principal",
+        "min": 4.5,
+        "ratio": 16.3,
+        "ok": true
+      },
+      {
+        "fg": "onSurface",
+        "bg": "surfaceContainerLow",
+        "uso": "nome da pasta na lista",
+        "min": 4.5,
+        "ratio": 15.48,
+        "ok": true
+      },
+      {
+        "fg": "onSurfaceVariant",
+        "bg": "surfaceContainerLow",
+        "uso": "subtexto da lista",
+        "min": 4.5,
+        "ratio": 8.45,
+        "ok": true
+      },
+      {
+        "fg": "onSurfaceVariant",
+        "bg": "surfaceContainer",
+        "uso": "subtexto em cards",
+        "min": 4.5,
+        "ratio": 8.01,
+        "ok": true
+      },
+      {
+        "fg": "primary",
+        "bg": "surface",
+        "uso": "links / caminho",
+        "min": 4.5,
+        "ratio": 6.18,
+        "ok": true
+      },
+      {
+        "fg": "primary",
+        "bg": "surfaceContainerHigh",
+        "uso": "\"Selecionar tudo\" na barra de seleção",
+        "min": 4.5,
+        "ratio": 5.3,
+        "ok": true
+      },
+      {
+        "fg": "onPrimary",
+        "bg": "primary",
+        "uso": "botão principal",
+        "min": 4.5,
+        "ratio": 6.49,
+        "ok": true
+      },
+      {
+        "fg": "onSecondaryContainer",
+        "bg": "secondaryContainer",
+        "uso": "chip de filtro selecionado",
+        "min": 4.5,
+        "ratio": 7.27,
+        "ok": true
+      },
+      {
+        "fg": "visivel",
+        "bg": "surfaceContainer",
+        "uso": "contador e \"Dentro do limite\"",
+        "min": 4.5,
+        "ratio": 5.51,
+        "ok": true
+      },
+      {
+        "fg": "parcial",
+        "bg": "surfaceContainerLow",
+        "uso": "subtexto \"Parcial\"",
+        "min": 4.5,
+        "ratio": 5.85,
+        "ok": true
+      },
+      {
+        "fg": "parcial",
+        "bg": "surfaceContainer",
+        "uso": "\"Próximo do teto\"",
+        "min": 4.5,
+        "ratio": 5.55,
+        "ok": true
+      },
+      {
+        "fg": "error",
+        "bg": "surfaceContainer",
+        "uso": "\"Acima do limite\"",
+        "min": 4.5,
+        "ratio": 5.54,
+        "ok": true
+      },
+      {
+        "fg": "onVisivelContainer",
+        "bg": "visivelContainer",
+        "uso": "ícone/selo de pasta visível",
+        "min": 4.5,
+        "ratio": 13.18,
+        "ok": true
+      },
+      {
+        "fg": "onParcialContainer",
+        "bg": "parcialContainer",
+        "uso": "ícone/selo de pasta parcial",
+        "min": 4.5,
+        "ratio": 13.3,
+        "ok": true
+      },
+      {
+        "fg": "onErrorContainer",
+        "bg": "errorContainer",
+        "uso": "aviso de erro",
+        "min": 4.5,
+        "ratio": 7.24,
+        "ok": true
+      },
+      {
+        "fg": "onParcialContainer",
+        "bg": "parcialContainer",
+        "uso": "aviso do Media Sharing",
+        "min": 4.5,
+        "ratio": 13.3,
+        "ok": true
+      },
+      {
+        "fg": "outline",
+        "bg": "surfaceContainerLow",
+        "uso": "borda da chave desligada",
+        "min": 3,
+        "ratio": 4.06,
+        "ok": true
+      },
+      {
+        "fg": "visivel",
+        "bg": "surfaceContainerHighest",
+        "uso": "barra de progresso (visível)",
+        "min": 3,
+        "ratio": 4.97,
+        "ok": true
+      }
+    ],
+    "escuro": [
+      {
+        "fg": "onSurface",
+        "bg": "surface",
+        "uso": "texto principal",
+        "min": 4.5,
+        "ratio": 14.38,
+        "ok": true
+      },
+      {
+        "fg": "onSurface",
+        "bg": "surfaceContainerLow",
+        "uso": "nome da pasta na lista",
+        "min": 4.5,
+        "ratio": 13.24,
+        "ok": true
+      },
+      {
+        "fg": "onSurfaceVariant",
+        "bg": "surfaceContainerLow",
+        "uso": "subtexto da lista",
+        "min": 4.5,
+        "ratio": 10.03,
+        "ok": true
+      },
+      {
+        "fg": "onSurfaceVariant",
+        "bg": "surfaceContainer",
+        "uso": "subtexto em cards",
+        "min": 4.5,
+        "ratio": 9.6,
+        "ok": true
+      },
+      {
+        "fg": "primary",
+        "bg": "surface",
+        "uso": "links / caminho",
+        "min": 4.5,
+        "ratio": 10.93,
+        "ok": true
+      },
+      {
+        "fg": "primary",
+        "bg": "surfaceContainerHigh",
+        "uso": "\"Selecionar tudo\" na barra de seleção",
+        "min": 4.5,
+        "ratio": 8.44,
+        "ok": true
+      },
+      {
+        "fg": "onPrimary",
+        "bg": "primary",
+        "uso": "botão principal",
+        "min": 4.5,
+        "ratio": 7.76,
+        "ok": true
+      },
+      {
+        "fg": "onSecondaryContainer",
+        "bg": "secondaryContainer",
+        "uso": "chip de filtro selecionado",
+        "min": 4.5,
+        "ratio": 7.27,
+        "ok": true
+      },
+      {
+        "fg": "visivel",
+        "bg": "surfaceContainer",
+        "uso": "contador e \"Dentro do limite\"",
+        "min": 4.5,
+        "ratio": 9.6,
+        "ok": true
+      },
+      {
+        "fg": "parcial",
+        "bg": "surfaceContainerLow",
+        "uso": "subtexto \"Parcial\"",
+        "min": 4.5,
+        "ratio": 10.03,
+        "ok": true
+      },
+      {
+        "fg": "parcial",
+        "bg": "surfaceContainer",
+        "uso": "\"Próximo do teto\"",
+        "min": 4.5,
+        "ratio": 9.59,
+        "ok": true
+      },
+      {
+        "fg": "error",
+        "bg": "surfaceContainer",
+        "uso": "\"Acima do limite\"",
+        "min": 4.5,
+        "ratio": 9.63,
+        "ok": true
+      },
+      {
+        "fg": "onVisivelContainer",
+        "bg": "visivelContainer",
+        "uso": "ícone/selo de pasta visível",
+        "min": 4.5,
+        "ratio": 7.26,
+        "ok": true
+      },
+      {
+        "fg": "onParcialContainer",
+        "bg": "parcialContainer",
+        "uso": "ícone/selo de pasta parcial",
+        "min": 4.5,
+        "ratio": 7.23,
+        "ok": true
+      },
+      {
+        "fg": "onErrorContainer",
+        "bg": "errorContainer",
+        "uso": "aviso de erro",
+        "min": 4.5,
+        "ratio": 7.24,
+        "ok": true
+      },
+      {
+        "fg": "onParcialContainer",
+        "bg": "parcialContainer",
+        "uso": "aviso do Media Sharing",
+        "min": 4.5,
+        "ratio": 7.23,
+        "ok": true
+      },
+      {
+        "fg": "outline",
+        "bg": "surfaceContainerLow",
+        "uso": "borda da chave desligada",
+        "min": 3,
+        "ratio": 5.41,
+        "ok": true
+      },
+      {
+        "fg": "visivel",
+        "bg": "surfaceContainerHighest",
+        "uso": "barra de progresso (visível)",
+        "min": 3,
+        "ratio": 7.23,
+        "ok": true
+      }
+    ]
+  }
+}

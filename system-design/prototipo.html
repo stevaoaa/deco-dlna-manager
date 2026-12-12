@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Deco DLNA Manager — protótipo de interface (M3)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="paleta/paleta.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    /* Cores: paleta/paleta.css (gerada por paleta/gerar.mjs). Claro em :root, escuro em [data-theme="dark"]. */
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #08090C; color: #E2E2E9; margin: 0; min-height: 100vh;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 16px; gap: 14px;
+    }
+    .pixel-shell {
+      width: 100%; max-width: 404px; height: 836px; max-height: 86vh;
+      background-color: var(--c-surface); color: var(--c-on-surface);
+      border-radius: 44px; border: 9px solid #23262E;
+      box-shadow: 0 0 0 2px #363A45, 0 30px 80px -12px rgba(0,0,0,0.85);
+      position: relative; overflow: hidden; display: flex; flex-direction: column;
+      transition: background-color .25s ease, color .25s ease;
+    }
+    .m3-scroll::-webkit-scrollbar { width: 4px; }
+    .m3-scroll::-webkit-scrollbar-thumb { background: rgba(142,144,153,.28); border-radius: 9999px; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    .m3-switch {
+      width: 52px; height: 32px; border-radius: 9999px; flex-shrink: 0; cursor: pointer; position: relative;
+      background-color: var(--c-surface-container-highest);
+      border: 2px solid var(--c-outline); transition: all .2s cubic-bezier(.2,0,0,1);
+    }
+    .m3-switch[data-checked="true"] { background-color: var(--c-primary); border-color: var(--c-primary); }
+    .m3-switch[aria-disabled="true"] { opacity: .38; cursor: not-allowed; }
+    .m3-switch-thumb {
+      width: 16px; height: 16px; border-radius: 9999px; background-color: var(--c-outline);
+      position: absolute; top: 50%; left: 6px; transform: translateY(-50%);
+      transition: all .2s cubic-bezier(.2,0,0,1); display: flex; align-items: center; justify-content: center;
+    }
+    .m3-switch[data-checked="true"] .m3-switch-thumb { width: 24px; height: 24px; left: 22px; background-color: var(--c-on-primary); }
+
+    @keyframes m3-linear-indeterminate { 0% { left: -35%; right: 100%; } 60% { left: 100%; right: -90%; } 100% { left: 100%; right: -90%; } }
+    .m3-linear-bar { position: absolute; top: 0; bottom: 0; background-color: var(--c-primary);
+      animation: m3-linear-indeterminate 1.7s cubic-bezier(.65,.815,.735,.395) infinite; }
+    @keyframes sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+    .animate-sheet-up { animation: sheet-up .24s cubic-bezier(.05,.7,.1,1); }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spin { animation: spin .9s linear infinite; }
+
+    .m3-outlined-box { position: relative; border: 1.5px solid var(--c-outline); border-radius: 12px; padding: 10px 14px; }
+    .m3-outlined-box:focus-within { border-color: var(--c-primary); border-width: 2px; padding: 9.5px 13.5px; }
+    .m3-outlined-box label { display: block; font-size: 11px; font-weight: 500; color: var(--c-on-surface-variant); margin-bottom: 2px; }
+    .m3-outlined-box input { width: 100%; background: transparent; border: none; outline: none; font-size: 14px; color: var(--c-on-surface); }
+    .m3-outlined-box input::placeholder { color: var(--c-outline); }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+
+    /* Etiqueta "v2" que marca no protótipo o que mudou em relação à v1 */
+    .v2-tag { display: none; }
+    body.show-notes .v2-tag {
+      display: inline-flex; align-items: center; font-size: 9px; font-weight: 700; letter-spacing: .04em;
+      padding: 1px 5px; border-radius: 6px; background: var(--c-tertiary); color: var(--c-on-tertiary); margin-left: 4px; vertical-align: middle;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Controles de simulação (fora do aparelho) -->
+  <div class="w-full max-w-[404px] flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-[#16181F] border border-[#282B36] text-xs shadow-lg">
+    <div class="flex items-center gap-2">
+      <span class="w-2 h-2 rounded-full bg-[#E5C16C]"></span>
+      <span class="font-medium text-[#E2E2E9]">Protótipo M3</span>
+    </div>
+    <div class="flex flex-wrap items-center gap-1.5">
+      <button data-act="sim-scan" class="px-2.5 py-1.5 rounded-xl bg-[#222530] hover:bg-[#2C303E] text-[#AAC7FF] font-medium">Scan</button>
+      <button data-act="sim-offline" class="px-2.5 py-1.5 rounded-xl bg-[#222530] hover:bg-[#2C303E] text-[#FFB4AB] font-medium">Sem Wi-Fi</button>
+      <button data-act="sim-firstrun" class="px-2.5 py-1.5 rounded-xl bg-[#222530] hover:bg-[#2C303E] text-[#E2E2E9] font-medium">1º uso</button>
+      <button data-act="theme" id="themeBtn" class="px-2.5 py-1.5 rounded-xl bg-[#222530] hover:bg-[#2C303E] text-[#E2E2E9] font-medium">Tema: Sistema</button>
+      <button data-act="notes" id="notesBtn" class="px-2.5 py-1.5 rounded-xl bg-[#3A3220] hover:bg-[#4A4028] text-[#FFE096] font-medium">Decisões</button>
+    </div>
+  </div>
+
+  <div class="pixel-shell" id="deviceRoot" data-theme="light">
+    <header class="h-9 px-6 pt-2 flex items-center justify-between text-xs font-medium select-none shrink-0 z-30">
+      <span>3:22</span>
+      <div class="w-3.5 h-3.5 rounded-full bg-black border border-neutral-800"></div>
+      <span id="statusWifi" class="opacity-90">Wi-Fi ▾</span>
+    </header>
+
+    <div id="topAppBar" class="min-h-[60px] px-2 flex items-center justify-between gap-1 shrink-0 z-20"></div>
+    <div id="banners" class="shrink-0 z-20"></div>
+    <main id="mainContent" class="flex-1 overflow-y-auto m3-scroll px-3.5 pb-6"></main>
+    <div id="bottomBar" class="shrink-0 z-30"></div>
+
+    <div id="m3Toast" class="hidden absolute bottom-10 left-4 right-4 px-4 py-3 rounded-xl shadow-2xl z-50 text-xs font-medium"
+         style="background-color: var(--c-on-surface); color: var(--c-surface);"></div>
+
+    <div id="sheetScrim" class="hidden absolute inset-0 bg-black/60 z-40 flex flex-col justify-end">
+      <div id="sheetPanel" class="w-full rounded-t-[28px] px-5 pt-3 pb-7 shadow-2xl animate-sheet-up max-h-[88%] flex flex-col"
+           style="background-color: var(--c-surface-container-high);">
+        <div class="w-8 h-1 rounded-full mx-auto mb-4 opacity-40 shrink-0" style="background-color: var(--c-on-surface-variant);"></div>
+        <div id="sheetBody" class="overflow-y-auto m3-scroll"></div>
+      </div>
+    </div>
+
+    <!-- Painel "Decisões de design" -->
+    <div id="notesPanel" class="hidden absolute inset-0 z-[60] bg-black/70 flex items-end">
+      <div class="w-full max-h-[90%] overflow-y-auto m3-scroll rounded-t-[28px] p-5 text-[13px] leading-relaxed"
+           style="background-color: var(--c-surface-container-high);">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-lg font-semibold">Decisões de design</h3>
+          <button data-act="notes" class="w-9 h-9 rounded-full hover:bg-white/10">✕</button>
+        </div>
+        <p class="text-xs mb-3" style="color: var(--c-on-surface-variant);">
+          Com este painel aberto, as telas mostram uma etiqueta <span class="v2-tag" style="display:inline-flex">nota</span> em cada ponto ligado a uma decisão.
+        </p>
+        <ol class="list-decimal pl-5 flex flex-col gap-2">
+          <li><b>Sem dados pessoais:</b> biblioteca de demonstração, sem IP nem compartilhamento reais (nem nos placeholders); o arquivo pode ficar no repositório público.</li>
+          <li><b>Execução real das ações:</b> o sheet de confirmação passa a mostrar o progresso pasta por pasta e um resultado com falhas (tente ativar <i>Monogatari</i>). Não dá para fechar enquanto roda; "Parar" interrompe depois da pasta atual.</li>
+          <li><b>Corrigir nomes com prévia</b> da lista "nome atual → nome novo" antes de confirmar.</li>
+          <li><b>Reset mostra o impacto na cota:</b> nesta biblioteca ele passa do limite, e o botão só libera depois de marcar "entendo o risco".</li>
+          <li><b>Sem promessa de Keystore que o app não cumpre:</b> sem selo na barra; o texto da senha descreve o que será implementado (criptografia com chave do Android Keystore).</li>
+          <li><b>Pastas com qualquer profundidade</b> e item "(arquivos soltos)". Regra única: <b>tocar abre, a chave é a ação</b>, e o ícone à esquerda seleciona. Tocar numa linha nunca move nada.</li>
+          <li><b>Navegação:</b> a Biblioteca é a tela principal; Manutenção e Configurações abrem pelos ícones da barra superior na raiz (com voltar). Dentro das pastas a barra fica só com buscar e reescanear, para o título caber. A barra inferior fica livre para a seleção em lote.</li>
+          <li><b>Varredura cancelável e honesta:</b> mostra que os dados exibidos são do último scan; cancelar mantém o índice anterior.</li>
+          <li><b>Erro de conexão:</b> dados em cache continuam visíveis, mas as chaves ficam desabilitadas até reconectar ("Sem Wi-Fi").</li>
+          <li><b>Primeiro uso:</b> sem configuração, a Biblioteca mostra um estado vazio que leva às Configurações ("1º uso").</li>
+          <li><b>Aviso do Deco persistente:</b> continua até ser dispensado, mesmo reabrindo o app.</li>
+          <li><b>Estado das pastas:</b> resumo por área (Videos/ e .Arquivo/ com tamanho), barras com a parte visível, e as renomeações ativas.</li>
+          <li><b>Limites alinhados ao app:</b> "próximo do teto" a partir de 80%.</li>
+          <li><b>Vocabulário:</b> "Visível/Oculto" em toda a interface (filtros, chave, ações).</li>
+        </ol>
+        <p class="text-xs mt-4" style="color: var(--c-on-surface-variant);">
+          <b>Cores:</b> paleta própria gerada por <code class="mono">paleta/gerar.mjs</code> (Material 3, esquema Tonal Spot, semente azul #3F6FB0),
+          com verde/âmbar de status harmonizados e contraste conferido (WCAG AA). Tema claro e escuro seguem o sistema,
+          com escolha manual em Configurações → Aparência.
+        </p>
+      </div>
+    </div>
+
+    <footer class="h-5 flex items-center justify-center shrink-0 z-30">
+      <div class="w-28 h-1 rounded-full opacity-60" style="background-color: var(--c-on-surface);"></div>
+    </footer>
+  </div>
+
+<script>
+// =========================================================================
+// DADOS DE DEMONSTRAÇÃO (fictícios). Árvore de profundidade livre:
+//   { name, children?: [...], loose?: { total, active } }  // loose = vídeos soltos na pasta
+// =========================================================================
+function F(name, total, active = 0) { return { name, loose: { total, active } }; }
+function D(name, children, loose) { return { name, children, ...(loose ? { loose } : {}) }; }
+
+const initialTree = () => D('', [
+  F('Chainsaw Man', 12, 12),
+  D('Cowboy Bebop', [F('Filme', 1)], { total: 26, active: 0 }),
+  D('Detective Conan', [F('Episódios 001-500', 500), F('Episódios 501-1000', 500), F('Filmes', 27)]),
+  F('Doraemon', 600),
+  D('Filmes', [F('Studio Ghibli', 22, 0)], { total: 64, active: 20 }),
+  D('Frieren', [F('Temporada 1', 28, 28), F('Temporada 2', 12)]),
+  F('Gintama', 367),
+  F('Haikyuu!!', 85),
+  D('Kimetsu no Yaiba', [
+    F('Temporada 1', 26, 26),
+    D('Temporada 2', [F('Arco do Trem', 7), F('Arco do Distrito', 11)]),
+    F('Temporada 3', 11),
+    F('Temporada 4', 8),
+  ]),
+  F('Monogatari', 97),
+  F('Naruto Shippuden', 500),
+  F('One Piece', 1150),
+  F('Pokémon', 1250),
+  F('Steins Gate', 48),
+  F('Trigun [Remaster]', 26),
+  D('Vinland Saga (2019)', [F('Temporada 1', 24), F('Temporada 2', 24)]),
+  F('Yu Yu Hakusho', 112),
+  F('Dragon Quest Dai', 100),
+], { total: 3, active: 3 });
+
+const LOOSE = '(arquivos soltos)';
+const PROBLEM = /[()\[\]{}!@#$%^&+=]/g;
+const FAILS = new Set(['Monogatari']); // simula "pasta em uso" no Deco
+
+const state = {
+  themePref: 'system',          // 'system' | 'light' | 'dark'
+  screen: 'library',            // 'library' | 'maintenance' | 'settings'
+  path: [],                     // nomes, da raiz até a pasta atual
+  searchActive: false, searchQuery: '', filter: 'all',
+  selection: new Set(),
+  scan: null,                   // { text } enquanto escaneia
+  offline: false,
+  configured: true,
+  showDecoReminder: false,
+  sheet: null,
+  showPassword: false,
+  connTest: null,
+  diagQuery: '', diagSort: 'name',
+  tree: initialTree(),
+  renameMap: [],                // [{ path:[...], from, to }]
+  config: { host: '', share: '', user: '', password: '', maxVideos: 5600 },
+  lastScan: '12/12 15:15',
+};
+// configuração de demonstração (no app real vem do .env / Configurações)
+state.config.host = '10.0.0.1'; state.config.share = 'HD';
+
+// =========================================================================
+// HELPERS DE DOMÍNIO
+// =========================================================================
+function counts(node) {
+  let total = node.loose ? node.loose.total : 0, active = node.loose ? node.loose.active : 0;
+  (node.children || []).forEach(c => { const k = counts(c); total += k.total; active += k.active; });
+  return { total, active };
+}
+function statusOf(k) { return k.active <= 0 ? 'hidden' : (k.active >= k.total ? 'visible' : 'partial'); }
+function nodeAt(path) { let n = state.tree; for (const p of path) n = n.children.find(c => c.name === p); return n; }
+function setAll(node, visible) {
+  if (node.loose) node.loose.active = visible ? node.loose.total : 0;
+  (node.children || []).forEach(c => setAll(c, visible));
+}
+function globalCounts() { return counts(state.tree); }
+function hasChildren(n) { return !!(n.children && n.children.length); }
+
+/** Itens do nível atual: subpastas + "(arquivos soltos)" quando há vídeos soltos. */
+function levelItems() {
+  const node = nodeAt(state.path);
+  const items = (node.children || []).map(c => ({ key: c.name, name: c.name, node: c, loose: false, ...counts(c) }));
+  if (node.loose && node.loose.total > 0) {
+    items.push({ key: LOOSE, name: LOOSE, node: { loose: node.loose }, loose: true, ...node.loose });
+  }
+  return items;
+}
+function visibleItems() {
+  const q = state.searchQuery.trim().toLowerCase();
+  return levelItems().filter(i =>
+    (!q || i.name.toLowerCase().includes(q)) &&
+    (state.filter === 'all' || statusOf(i) === state.filter));
+}
+function limitState(active, limit) {
+  if (active > limit) return { color: 'var(--c-error)', label: 'Acima do limite' };
+  if (active >= limit * 0.8) return { color: 'var(--c-parcial)', label: 'Próximo do teto' };
+  return { color: 'var(--c-visivel)', label: 'Dentro do limite' };
+}
+function fmt(n) { return n.toLocaleString('pt-BR'); }
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function v2(label = 'nota') { return `<span class="v2-tag">${label}</span>`; }
+const canAct = () => !state.offline && !state.scan && state.configured;
+
+// =========================================================================
+// ÍCONES
+// =========================================================================
+const I = {
+  back: '<path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>',
+  search: '<path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>',
+  sync: '<path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>',
+  wrench: '<path fill="currentColor" stroke="none" d="M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z"/>',
+  gear: '<path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/>',
+  close: '<path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>',
+  check: '<path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>',
+  chevron: '<path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>',
+  folder: '<path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/>',
+  file: '<path stroke-linecap="round" stroke-linejoin="round" d="M7 3h7l5 5v13H7zM14 3v5h5"/>',
+  eye: '<path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>',
+  eyeOff: '<path stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.1A9.8 9.8 0 0112 5c4.5 0 8.3 2.9 9.5 7a10 10 0 01-2.9 4.3M6.2 6.2A10 10 0 002.5 12c1.3 4.1 5 7 9.5 7 1.6 0 3.1-.4 4.4-1"/>',
+  info: '<path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>',
+  wifiOff: '<path stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18M8.1 16.4a5.5 5.5 0 017.8 0M12 20h.01M5 12.9a10 10 0 015.2-2.7M1.4 9.4A15 15 0 016.3 6.2M17.7 10.8A10 10 0 0119 12.9M14.2 6.4a15 15 0 018.4 3"/>',
+  undo: '<path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/>',
+  edit: '<path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>',
+};
+const svg = (p, cls = 'w-5 h-5', sw = 2) => `<svg class="${cls}" fill="none" stroke="currentColor" stroke-width="${sw}" viewBox="0 0 24 24">${p}</svg>`;
+const iconBtn = (act, icon, label, extra = '') =>
+  `<button data-act="${act}" ${extra} aria-label="${label}" title="${label}" class="w-12 h-12 rounded-full flex items-center justify-center hover:bg-white/10 shrink-0">${svg(icon)}</button>`;
+
+// =========================================================================
+// RENDER: BARRA SUPERIOR
+// =========================================================================
+function renderTopBar() {
+  const bar = document.getElementById('topAppBar');
+  bar.style.backgroundColor = 'transparent';
+
+  if (state.screen !== 'library') {
+    const title = state.screen === 'maintenance' ? 'Manutenção' : 'Configurações';
+    bar.innerHTML = `
+      <div class="flex items-center gap-1 min-w-0">
+        ${iconBtn('go-library', I.back, 'Voltar')}
+        <h1 class="text-[22px] font-semibold tracking-tight truncate">${title}${v2()}</h1>
+      </div>`;
+    return;
+  }
+
+  if (state.selection.size > 0) {
+    const all = visibleItems();
+    const allSel = all.length > 0 && all.every(i => state.selection.has(i.key));
+    bar.style.backgroundColor = 'var(--c-surface-container-high)';
+    bar.innerHTML = `
+      <div class="flex items-center gap-1">
+        ${iconBtn('sel-clear', I.close, 'Sair da seleção')}
+        <span class="text-lg font-semibold">${state.selection.size} selecionado(s)</span>
+      </div>
+      <button data-act="sel-all" class="min-h-[48px] px-3.5 rounded-full text-sm font-semibold" style="color: var(--c-primary);">
+        ${allSel ? 'Limpar' : 'Selecionar tudo'}
+      </button>`;
+    return;
+  }
+
+  if (state.searchActive) {
+    bar.innerHTML = `
+      <div class="flex-1 flex items-center gap-1 pl-1 pr-2 h-12 rounded-full" style="background-color: var(--c-surface-container-high);">
+        ${iconBtn('search-close', I.back, 'Fechar busca')}
+        <input id="searchInput" type="text" value="${esc(state.searchQuery)}" placeholder="Buscar neste nível..."
+               class="flex-1 bg-transparent border-none outline-none text-sm" />
+      </div>`;
+    const inp = document.getElementById('searchInput');
+    inp.oninput = () => { state.searchQuery = inp.value; renderMain(); };
+    return;
+  }
+
+  const inFolder = state.path.length > 0;
+  bar.innerHTML = `
+    <div class="flex items-center gap-1 min-w-0">
+      ${inFolder ? iconBtn('up', I.back, 'Voltar') : `
+        <div class="pl-2 pr-1 flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-xl flex items-center justify-center" style="background-color: var(--c-primary-container); color: var(--c-on-primary-container);">
+            ${svg('<path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2"/>', 'w-4 h-4', 2.2)}
+          </div>
+        </div>`}
+      <h1 class="text-[22px] font-semibold tracking-tight truncate">${inFolder ? esc(state.path[state.path.length - 1]) : 'Deco DLNA'}</h1>
+    </div>
+    <div class="flex items-center shrink-0">
+      ${state.configured ? iconBtn('search-open', I.search, 'Buscar') : ''}
+      ${state.configured ? iconBtn('sync', I.sync, 'Reescanear', state.scan ? 'disabled style="opacity:.38"' : '') : ''}
+      ${inFolder ? '' : iconBtn('go-maintenance', I.wrench, 'Manutenção')}
+      ${inFolder ? '' : iconBtn('go-settings', I.gear, 'Configurações')}
+    </div>`;
+}
+
+// =========================================================================
+// RENDER: BANNERS (scan, erro de conexão, aviso do Deco)
+// =========================================================================
+function renderBanners() {
+  const el = document.getElementById('banners');
+  let html = '';
+  if (state.scan) {
+    html += `
+      <div class="relative w-full h-[3px] overflow-hidden" style="background-color: var(--c-surface-container-highest);"><div class="m3-linear-bar"></div></div>
+      <div class="px-4 py-2 flex items-center justify-between gap-2 text-xs" style="background-color: var(--c-primary-container); color: var(--c-on-primary-container);">
+        <div class="min-w-0">
+          <p class="font-semibold truncate">${esc(state.scan.text)}</p>
+          <p class="opacity-80 truncate">Mostrando dados de ${state.lastScan} até terminar ${v2()}</p>
+        </div>
+        <button data-act="scan-stop" class="font-semibold px-2.5 py-1.5 rounded-lg hover:bg-black/10 shrink-0">Parar</button>
+      </div>`;
+  }
+  if (state.offline && state.screen === 'library') {
+    html += `
+      <div class="mx-3.5 mt-1 mb-1.5 p-3.5 rounded-2xl text-xs" style="background-color: var(--c-error-container); color: var(--c-on-error-container);">
+        <div class="flex items-start gap-2.5">
+          ${svg(I.wifiOff, 'w-5 h-5 shrink-0')}
+          <div class="min-w-0">
+            <p class="font-semibold">Não consegui conectar ao Deco ${v2()}</p>
+            <p class="mt-0.5 opacity-90">Você está no Wi-Fi de casa? Os dados abaixo são de ${state.lastScan} e as ações ficam bloqueadas até reconectar.</p>
+          </div>
+        </div>
+        <div class="flex justify-end gap-1 mt-2">
+          <button data-act="go-settings" class="px-3 py-1.5 rounded-full font-semibold hover:bg-black/10">Configurações</button>
+          <button data-act="retry" class="px-3 py-1.5 rounded-full font-semibold" style="background-color: var(--c-on-error-container); color: var(--c-error-container);">Tentar de novo</button>
+        </div>
+      </div>`;
+  }
+  if (state.showDecoReminder && state.configured && !state.offline && state.selection.size === 0 && state.screen === 'library') {
+    html += `
+      <div class="mx-3.5 mt-1 mb-1.5 px-3.5 py-2.5 rounded-2xl flex items-center justify-between gap-2.5"
+           style="background-color: var(--c-parcial-container); color: var(--c-on-parcial-container);">
+        <div class="flex items-center gap-2.5 min-w-0">
+          ${svg(I.info, 'w-5 h-5 shrink-0')}
+          <p class="text-xs leading-snug font-medium">Reinicie o <strong>Media Sharing</strong> no app Deco para o DLNA atualizar. ${v2('persiste')}</p>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <button data-act="open-deco" class="px-2.5 py-1.5 rounded-full text-xs font-semibold" style="background-color: var(--c-parcial); color: var(--c-on-parcial);">Abrir Deco</button>
+          <button data-act="dismiss-deco" aria-label="Já reiniciei" title="Já reiniciei" class="w-7 h-7 rounded-full flex items-center justify-center hover:bg-black/10">${svg(I.close, 'w-4 h-4')}</button>
+        </div>
+      </div>`;
+  }
+  el.innerHTML = html;
+}
+
+// =========================================================================
+// RENDER: BIBLIOTECA
+// =========================================================================
+function renderLibrary() {
+  if (!state.configured) {
+    return `
+      <div class="h-full flex flex-col items-center justify-center text-center px-6 gap-3">
+        <div class="w-14 h-14 rounded-2xl flex items-center justify-center" style="background-color: var(--c-primary-container); color: var(--c-on-primary-container);">${svg(I.gear, 'w-7 h-7')}</div>
+        <p class="text-lg font-semibold">Conecte ao seu Deco ${v2()}</p>
+        <p class="text-sm" style="color: var(--c-on-surface-variant);">Informe o IP do Deco e o nome do compartilhamento do HD USB para começar.</p>
+        <button data-act="go-settings" class="mt-2 h-12 px-6 rounded-full text-sm font-semibold" style="background-color: var(--c-primary); color: var(--c-on-primary);">Configurar conexão</button>
+      </div>`;
+  }
+
+  const g = globalCounts();
+  const limit = state.config.maxVideos;
+  const ls = limitState(g.active, limit);
+  const pct = Math.min(100, Math.max(2, g.active / limit * 100));
+  const inFolder = state.path.length > 0;
+  const here = counts(nodeAt(state.path));
+
+  const quota = inFolder ? `
+    <section class="rounded-2xl p-3.5 mb-2 border flex items-center justify-between gap-3"
+             style="background-color: var(--c-surface-container); border-color: var(--c-outline-variant);">
+      <div>
+        <p class="text-[11px] font-medium" style="color: var(--c-on-surface-variant);">Visíveis no DLNA</p>
+        <p class="text-base font-bold mt-0.5"><span style="color:${ls.color}">${fmt(g.active)}</span>
+          <span class="text-xs font-normal" style="color: var(--c-on-surface-variant);">/ ${fmt(limit)}</span></p>
+      </div>
+      <div class="text-right">
+        <p class="text-[11px] font-medium" style="color: var(--c-on-surface-variant);">Nesta pasta</p>
+        <p class="text-sm font-semibold mt-0.5">${fmt(here.active)} / ${fmt(here.total)}</p>
+      </div>
+    </section>
+    <nav class="flex items-center gap-1 text-xs mb-2 px-1 overflow-x-auto no-scrollbar whitespace-nowrap" aria-label="Caminho">
+      <button data-act="crumb" data-depth="0" class="font-medium" style="color: var(--c-primary);">Início</button>
+      ${state.path.map((p, i) => `<span style="color: var(--c-outline);">/</span>
+        ${i === state.path.length - 1
+          ? `<span class="font-medium">${esc(p)}</span>`
+          : `<button data-act="crumb" data-depth="${i + 1}" class="font-medium" style="color: var(--c-primary);">${esc(p)}</button>`}`).join('')}
+      ${v2('multinível')}
+    </nav>` : `
+    <section class="rounded-[24px] p-4 mb-3 border" style="background-color: var(--c-surface-container); border-color: var(--c-outline-variant);">
+      <div class="flex items-center justify-between gap-2 mb-2">
+        <span class="text-[11px] font-medium" style="color: var(--c-on-surface-variant);">Visíveis no DLNA</span>
+        <span class="text-[11px] font-semibold" style="color:${ls.color};">${ls.label}</span>
+      </div>
+      <div class="flex items-baseline justify-between gap-2">
+        <div>
+          <span class="text-[32px] font-bold tracking-tight leading-none" style="color:${ls.color};">${fmt(g.active)}</span>
+          <span class="text-sm font-medium ml-1" style="color: var(--c-on-surface-variant);">/ ${fmt(limit)}</span>
+        </div>
+        <span class="text-xs font-medium" style="color: var(--c-on-surface-variant);">${Math.round(g.active / limit * 100)}%</span>
+      </div>
+      <div class="w-full h-2 rounded-full mt-3 mb-2.5 overflow-hidden" style="background-color: var(--c-surface-container-highest);">
+        <div class="h-full rounded-full transition-all duration-300" style="width:${pct}%; background-color:${ls.color};"></div>
+      </div>
+      <div class="flex items-center justify-between text-[11px]" style="color: var(--c-on-surface-variant);">
+        <span>Total no HD: <strong>${fmt(g.total)}</strong></span>
+        <span>Último scan: ${state.lastScan}</span>
+      </div>
+    </section>`;
+
+  const filters = [['all', 'Todos'], ['visible', 'Visíveis'], ['partial', 'Parciais'], ['hidden', 'Ocultos']];
+  const chips = `
+    <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-2.5 mb-1">
+      ${filters.map(([k, l]) => {
+        const sel = state.filter === k;
+        return `<button data-act="filter" data-key="${k}" class="h-8 px-3.5 rounded-lg text-xs font-medium flex items-center gap-1.5 shrink-0 border"
+          style="${sel ? 'background-color: var(--c-secondary-container); color: var(--c-on-secondary-container); border-color: transparent;'
+                       : 'color: var(--c-on-surface-variant); border-color: var(--c-outline-variant);'}">
+          ${sel ? svg(I.check, 'w-3.5 h-3.5', 2.5) : ''}${l}</button>`;
+      }).join('')}
+    </div>`;
+
+  const items = visibleItems();
+  const selecting = state.selection.size > 0;
+  const list = items.length === 0 ? `
+    <div class="py-12 px-4 text-center rounded-2xl border border-dashed mt-2" style="border-color: var(--c-outline-variant);">
+      <p class="text-sm font-medium">Nada por aqui</p>
+      <p class="text-xs mt-1" style="color: var(--c-on-surface-variant);">Limpe o filtro ou a busca.</p>
+    </div>` : `
+    <div class="flex flex-col gap-1.5">
+      ${items.map(it => {
+        const st = statusOf(it);
+        const sel = state.selection.has(it.key);
+        const tone = st === 'visible' ? ['var(--c-visivel-container)', 'var(--c-on-visivel-container)']
+                   : st === 'partial' ? ['var(--c-parcial-container)', 'var(--c-on-parcial-container)']
+                   : ['var(--c-surface-container-highest)', 'var(--c-on-surface-variant)'];
+        const sub = st === 'visible' ? `${fmt(it.total)} vídeo(s) · Visível`
+                  : st === 'partial' ? `${fmt(it.active)}/${fmt(it.total)} visíveis · Parcial`
+                  : `${fmt(it.total)} vídeo(s) · Oculto`;
+        const statusIcon = it.loose ? I.file
+          : st === 'visible' ? I.check
+          : st === 'partial' ? '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"/>'
+          : I.folder;
+        const lead = `
+          <button data-act="select" data-key="${esc(it.key)}" aria-label="Selecionar ${esc(it.name)}"
+                  class="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0"
+                  style="background-color:${sel ? 'var(--c-primary)' : (selecting ? 'var(--c-surface-container-highest)' : tone[0])};
+                         color:${sel ? 'var(--c-on-primary)' : (selecting ? 'var(--c-on-surface-variant)' : tone[1])};">
+            ${sel ? svg(I.check, 'w-5 h-5', 2.5) : selecting ? '<div class="w-4 h-4 rounded border-2" style="border-color: currentColor;"></div>' : svg(statusIcon, 'w-5 h-5', 2)}
+          </button>`;
+        const trail = selecting ? '' : `
+          <div data-act="toggle" data-key="${esc(it.key)}" role="switch" aria-checked="${st === 'visible'}"
+               aria-label="${st === 'visible' ? 'Ocultar' : 'Tornar visível'} ${esc(it.name)}"
+               ${canAct() ? '' : 'aria-disabled="true"'} data-checked="${st === 'visible'}" class="m3-switch">
+            <div class="m3-switch-thumb">${st === 'visible' ? svg(I.check, 'w-3.5 h-3.5" style="color: var(--c-primary)', 3) : ''}</div>
+          </div>`;
+        const navigable = !it.loose;
+        return `
+          <div data-act="${navigable ? 'open' : (selecting ? 'select' : 'noop')}" data-key="${esc(it.key)}"
+               class="min-h-[68px] px-3 py-2.5 rounded-2xl flex items-center justify-between gap-2.5 ${navigable || selecting ? 'cursor-pointer' : ''} border"
+               style="${sel ? 'background-color: var(--c-primary-container); border-color: var(--c-primary);'
+                            : 'background-color: var(--c-surface-container-low); border-color: transparent;'}
+                      ${state.offline ? 'opacity:.7;' : ''}">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              ${lead}
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1">
+                  <p class="text-[15px] font-medium truncate ${it.loose ? 'italic' : ''}">${esc(it.name)}</p>
+                  ${navigable ? svg(I.chevron, 'w-4 h-4 shrink-0 opacity-60') : v2('soltos')}
+                </div>
+                <p class="text-xs mt-0.5 truncate" style="color:${st === 'partial' ? 'var(--c-parcial)' : 'var(--c-on-surface-variant)'};">${sub}</p>
+              </div>
+            </div>
+            ${trail}
+          </div>`;
+      }).join('')}
+    </div>
+    <p class="text-[11px] text-center mt-3" style="color: var(--c-on-surface-variant);">
+      Toque para abrir · ícone à esquerda seleciona · chave mostra/oculta ${v2('regra única')}
+    </p>`;
+
+  return quota + chips + list;
+}
+
+// =========================================================================
+// RENDER: MANUTENÇÃO
+// =========================================================================
+function plannedRenames() {
+  const out = [];
+  (function walk(node, path) {
+    (node.children || []).forEach(c => {
+      walk(c, [...path, c.name]);
+      const clean = c.name.replace(PROBLEM, '').replace(/\s+/g, ' ').trim().replace(/^[. ]+|[. ]+$/g, '') || c.name;
+      if (clean !== c.name) out.push({ path, from: c.name, to: clean });
+    });
+  })(state.tree, []);
+  return out.sort((a, b) => b.path.length - a.path.length);
+}
+
+function renderMaintenance() {
+  const g = globalCounts();
+  const plan = plannedRenames();
+  const q = state.diagQuery.trim().toLowerCase();
+  let rows = state.tree.children.map(c => ({ name: c.name, ...counts(c) })).filter(r => r.name.toLowerCase().includes(q));
+  rows.sort(state.diagSort === 'name' ? (a, b) => a.name.localeCompare(b.name) : (a, b) => b.total - a.total);
+  const max = Math.max(...rows.map(r => r.total), 1);
+  const gbPer = 0.45; // tamanho médio fictício por vídeo (demo)
+
+  const actionCard = (act, icon, tone, title, desc, disabled) => `
+    <button data-act="${act}" ${disabled ? 'disabled' : ''} class="w-full p-3.5 rounded-2xl text-left flex items-center justify-between gap-3 border ${disabled ? 'opacity-40' : 'hover:brightness-105'}"
+            style="background-color: var(--c-surface-container); border-color: var(--c-outline-variant);">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style="background-color:${tone[0]}; color:${tone[1]};">${svg(icon)}</div>
+        <div class="min-w-0"><p class="text-sm font-semibold">${title}</p><p class="text-xs mt-0.5 truncate" style="color: var(--c-on-surface-variant);">${desc}</p></div>
+      </div>
+      ${svg(I.chevron, 'w-5 h-5 shrink-0 opacity-60')}
+    </button>`;
+
+  return `
+    <div class="flex flex-col gap-4 pt-1">
+      <section class="flex flex-col gap-2">
+        <h2 class="text-xs font-semibold uppercase tracking-wider px-1" style="color: var(--c-primary);">Nomes de pastas</h2>
+        ${actionCard('fix-names', I.edit, ['var(--c-parcial-container)', 'var(--c-on-parcial-container)'],
+          'Corrigir nomes incompatíveis', plan.length ? `${plan.length} pasta(s) com ( ) [ ] ! … no nome` : 'Nenhuma pasta com problema', !plan.length || !canAct())}
+        ${actionCard('undo-names', I.undo, ['var(--c-secondary-container)', 'var(--c-on-secondary-container)'],
+          'Desfazer renomeações', state.renameMap.length ? `${state.renameMap.length} registrada(s), compatível com o script de PC` : 'Nenhuma renomeação registrada', !state.renameMap.length || !canAct())}
+      </section>
+
+      <section class="flex flex-col gap-2">
+        <h2 class="text-xs font-semibold uppercase tracking-wider px-1" style="color: var(--c-primary);">Ações globais</h2>
+        <div class="grid grid-cols-2 gap-2">
+          <button data-act="hide-all" ${canAct() ? '' : 'disabled'} class="p-3 rounded-2xl text-left border ${canAct() ? '' : 'opacity-40'}"
+                  style="background-color: var(--c-surface-container); border-color: var(--c-outline-variant);">
+            <p class="text-xs font-semibold">Ocultar tudo</p>
+            <p class="text-[11px] mt-0.5" style="color: var(--c-on-surface-variant);">${fmt(g.active)} → 0 visíveis</p>
+          </button>
+          <button data-act="reset" ${canAct() ? '' : 'disabled'} class="p-3 rounded-2xl text-left ${canAct() ? '' : 'opacity-40'}"
+                  style="background-color: var(--c-error-container); color: var(--c-on-error-container);">
+            <p class="text-xs font-semibold">Reset completo</p>
+            <p class="text-[11px] mt-0.5 opacity-85">${fmt(g.active)} → ${fmt(g.total)} visíveis ${v2()}</p>
+          </button>
+        </div>
+      </section>
+
+      <section class="rounded-[24px] p-4 border" style="background-color: var(--c-surface-container); border-color: var(--c-outline-variant);">
+        <h2 class="text-sm font-semibold">Estado das pastas no HD</h2>
+        <div class="grid grid-cols-2 gap-2 mt-3 mb-3 text-xs">
+          <div class="p-2.5 rounded-xl" style="background-color: var(--c-visivel-container); color: var(--c-on-visivel-container);">
+            <p class="mono font-medium">Videos/</p>
+            <p class="mt-0.5 font-semibold">${fmt(g.active)} vídeos</p>
+            <p class="opacity-80">${(g.active * gbPer).toFixed(1).replace('.', ',')} GB</p>
+          </div>
+          <div class="p-2.5 rounded-xl" style="background-color: var(--c-surface-container-highest);">
+            <p class="mono font-medium" style="color: var(--c-on-surface-variant);">.Arquivo/</p>
+            <p class="mt-0.5 font-semibold">${fmt(g.total - g.active)} vídeos</p>
+            <p style="color: var(--c-on-surface-variant);">${((g.total - g.active) * gbPer).toFixed(1).replace('.', ',')} GB</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 mb-3">
+          <input id="diagInput" type="text" value="${esc(state.diagQuery)}" placeholder="Filtrar por série..."
+                 class="flex-1 h-10 px-3.5 rounded-xl text-xs border outline-none"
+                 style="background-color: var(--c-surface-container-low); border-color: var(--c-outline-variant); color: var(--c-on-surface);" />
+          <button data-act="diag-sort" class="h-10 px-3 rounded-xl text-xs font-semibold shrink-0"
+                  style="background-color: var(--c-secondary-container); color: var(--c-on-secondary-container);">
+            ${state.diagSort === 'name' ? 'A-Z' : 'Maiores'}</button>
+        </div>
+        <div class="flex flex-col gap-2.5 max-h-60 overflow-y-auto m3-scroll pr-1">
+          ${rows.map(r => `
+            <div class="text-xs">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="font-medium truncate">${esc(r.name)}</span>
+                <span class="mono text-[11px] shrink-0" style="color:${r.active ? 'var(--c-visivel)' : 'var(--c-on-surface-variant)'};">${r.active ? fmt(r.active) + '/' : ''}${fmt(r.total)}</span>
+              </div>
+              <div class="w-full h-1.5 rounded-full overflow-hidden flex" style="background-color: var(--c-surface-container-highest);">
+                <div class="h-full" style="width:${r.active / max * 100}%; background-color: var(--c-visivel);"></div>
+                <div class="h-full" style="width:${(r.total - r.active) / max * 100}%; background-color: var(--c-outline);"></div>
+              </div>
+            </div>`).join('')}
+        </div>
+        ${state.renameMap.length ? `
+          <h3 class="text-xs font-semibold mt-4 mb-2">Renomeações ativas</h3>
+          <div class="flex flex-col gap-1 text-[11px]">
+            ${state.renameMap.map(r => `<div class="mono truncate" style="color: var(--c-on-surface-variant);">${esc(r.from)} → ${esc(r.to)}</div>`).join('')}
+          </div>` : ''}
+      </section>
+    </div>`;
+}
+
+// =========================================================================
+// RENDER: CONFIGURAÇÕES
+// =========================================================================
+function renderSettings() {
+  const c = state.config;
+  return `
+    <div class="flex flex-col gap-4 pt-1">
+      <section class="rounded-[24px] p-4 border flex flex-col gap-3.5" style="background-color: var(--c-surface-container); border-color: var(--c-outline-variant);">
+        <h2 class="text-xs font-semibold uppercase tracking-wider" style="color: var(--c-primary);">Servidor SMB do Deco</h2>
+        <div class="m3-outlined-box"><label for="inpHost">IP do Deco principal</label>
+          <input id="inpHost" type="text" value="${esc(c.host)}" placeholder="ex.: 192.168.x.x" /></div>
+        <div class="m3-outlined-box"><label for="inpShare">Compartilhamento do HD USB</label>
+          <input id="inpShare" type="text" value="${esc(c.share)}" placeholder="nome que aparece na rede" /></div>
+      </section>
+
+      <section class="rounded-[24px] p-4 border flex flex-col gap-3.5" style="background-color: var(--c-surface-container); border-color: var(--c-outline-variant);">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-wider" style="color: var(--c-primary);">Acesso</h2>
+          <span class="text-[11px]" style="color: var(--c-on-surface-variant);">Vazio = convidado</span>
+        </div>
+        <div class="m3-outlined-box"><label for="inpUser">Usuário</label>
+          <input id="inpUser" type="text" value="${esc(c.user)}" placeholder="opcional" /></div>
+        <div class="m3-outlined-box flex items-center justify-between gap-2">
+          <div class="flex-1"><label for="inpPass">Senha</label>
+            <input id="inpPass" type="${state.showPassword ? 'text' : 'password'}" value="${esc(c.password)}" placeholder="opcional" /></div>
+          <button data-act="toggle-pass" aria-label="Mostrar ou ocultar senha" class="w-9 h-9 rounded-full flex items-center justify-center shrink-0">${svg(state.showPassword ? I.eyeOff : I.eye, 'w-4 h-4')}</button>
+        </div>
+        <p class="text-[11px] leading-relaxed" style="color: var(--c-on-surface-variant);">
+          Guardada só neste aparelho, criptografada com uma chave do Android Keystore. Nunca vai para o build nem para o repositório. ${v2('a implementar')}
+        </p>
+      </section>
+
+      <section class="rounded-[24px] p-4 border flex flex-col gap-3" style="background-color: var(--c-surface-container); border-color: var(--c-outline-variant);">
+        <h2 class="text-xs font-semibold uppercase tracking-wider" style="color: var(--c-primary);">Limite do DLNA</h2>
+        <div class="m3-outlined-box"><label for="inpLimit">Máximo de vídeos visíveis</label>
+          <input id="inpLimit" type="number" value="${c.maxVideos}" /></div>
+        <p class="text-[11px] leading-relaxed" style="color: var(--c-on-surface-variant);">
+          O indexador do Deco trava acima de ~5.600 vídeos em <code class="mono">Videos/</code>. O app avisa a partir de 80%.
+        </p>
+      </section>
+
+      <section class="rounded-[24px] p-4 border flex flex-col gap-3" style="background-color: var(--c-surface-container); border-color: var(--c-outline-variant);">
+        <h2 class="text-xs font-semibold uppercase tracking-wider" style="color: var(--c-primary);">Aparência ${v2()}</h2>
+        <div class="grid grid-cols-3 rounded-full border overflow-hidden" style="border-color: var(--c-outline);" role="radiogroup" aria-label="Tema">
+          ${[['system', 'Sistema'], ['light', 'Claro'], ['dark', 'Escuro']].map(([k, l], i) => {
+            const on = state.themePref === k;
+            return `<button data-act="theme-set" data-key="${k}" role="radio" aria-checked="${on}" class="h-10 text-sm font-medium flex items-center justify-center gap-1.5 ${i ? 'border-l' : ''}"
+              style="border-color: var(--c-outline); ${on ? 'background-color: var(--c-secondary-container); color: var(--c-on-secondary-container);' : ''}">
+              ${on ? svg(I.check, 'w-4 h-4', 2.5) : ''}${l}</button>`;
+          }).join('')}
+        </div>
+      </section>
+
+      ${state.connTest ? `
+        <div class="p-3 rounded-2xl text-xs font-medium" style="background-color:${state.connTest.ok ? 'var(--c-visivel-container)' : 'var(--c-error-container)'}; color:${state.connTest.ok ? 'var(--c-on-visivel-container)' : 'var(--c-on-error-container)'};">
+          ${esc(state.connTest.msg)}
+        </div>` : ''}
+
+      <div class="flex items-center gap-2.5 pt-1">
+        <button data-act="conn-test" class="flex-1 h-12 rounded-full border text-sm font-semibold" style="border-color: var(--c-outline); color: var(--c-primary);">Testar conexão</button>
+        <button data-act="conn-save" class="flex-1 h-12 rounded-full text-sm font-semibold" style="background-color: var(--c-primary); color: var(--c-on-primary);">Salvar</button>
+      </div>
+    </div>`;
+}
+
+// =========================================================================
+// RENDER: BARRA INFERIOR (só na seleção em lote)
+// =========================================================================
+function renderBottomBar() {
+  const el = document.getElementById('bottomBar');
+  if (state.screen !== 'library' || state.selection.size === 0) { el.innerHTML = ''; return; }
+  const chosen = levelItems().filter(i => state.selection.has(i.key));
+  const total = chosen.reduce((s, i) => s + i.total, 0);
+  el.innerHTML = `
+    <div class="px-4 py-3 border-t flex flex-col gap-2" style="background-color: var(--c-surface-container-high); border-color: var(--c-outline-variant);">
+      <div class="text-xs text-center font-medium" style="color: var(--c-on-surface-variant);">${chosen.length} item(ns) · ${fmt(total)} vídeo(s)</div>
+      <div class="flex items-center gap-3">
+        <button data-act="batch" data-visible="false" ${canAct() ? '' : 'disabled'} class="flex-1 h-12 rounded-full border font-semibold text-sm ${canAct() ? '' : 'opacity-40'}"
+                style="border-color: var(--c-outline); color: var(--c-on-surface);">Ocultar</button>
+        <button data-act="batch" data-visible="true" ${canAct() ? '' : 'disabled'} class="flex-1 h-12 rounded-full font-semibold text-sm ${canAct() ? '' : 'opacity-40'}"
+                style="background-color: var(--c-primary); color: var(--c-on-primary);">Tornar visível</button>
+      </div>
+    </div>`;
+}
+
+// =========================================================================
+// SHEETS: confirmação → execução → resultado
+// =========================================================================
+function impactBlock(from, to, limit) {
+  const exceeds = to > limit;
+  const color = exceeds ? 'var(--c-error)' : (to >= limit * 0.8 ? 'var(--c-parcial)' : 'var(--c-visivel)');
+  return `
+    <div class="mt-4 p-3.5 rounded-2xl border" style="background-color: var(--c-surface-container); border-color: var(--c-outline-variant);">
+      <div class="flex items-center justify-between text-xs mb-2">
+        <span style="color: var(--c-on-surface-variant);">Visíveis no DLNA</span>
+        <span class="font-bold" style="color:${color};">${fmt(from)} → ${fmt(to)} / ${fmt(limit)}</span>
+      </div>
+      <div class="w-full h-2 rounded-full overflow-hidden" style="background-color: var(--c-surface-container-highest);">
+        <div class="h-full rounded-full" style="width:${Math.min(100, Math.max(2, to / limit * 100))}%; background-color:${color};"></div>
+      </div>
+    </div>
+    ${exceeds ? `<div class="mt-3 p-3 rounded-2xl text-xs leading-snug font-medium" style="background-color: var(--c-error-container); color: var(--c-on-error-container);">
+      Passa do limite em ${fmt(to - limit)} vídeos: o indexador do Deco tende a travar.</div>` : ''}`;
+}
+
+function sheetButtons(cancelLabel, okAct, okLabel, danger, disabled) {
+  return `
+    <div class="mt-5 flex items-center gap-3">
+      <button data-act="sheet-close" class="flex-1 h-12 rounded-full border text-sm font-semibold" style="border-color: var(--c-outline);">${cancelLabel}</button>
+      <button data-act="${okAct}" ${disabled ? 'disabled' : ''} class="flex-1 h-12 rounded-full text-sm font-semibold ${disabled ? 'opacity-40' : ''}"
+              style="${danger ? 'background-color: var(--c-error); color: var(--c-on-error);' : 'background-color: var(--c-primary); color: var(--c-on-primary);'}">${okLabel}</button>
+    </div>`;
+}
+
+function renderSheet() {
+  const scrim = document.getElementById('sheetScrim');
+  const body = document.getElementById('sheetBody');
+  const s = state.sheet;
+  if (!s) { scrim.classList.add('hidden'); return; }
+  scrim.classList.remove('hidden');
+  const limit = state.config.maxVideos;
+  const g = globalCounts();
+
+  // ---- fase de execução / resultado (comum a todas as ações) ----
+  if (s.phase === 'running' || s.phase === 'done') {
+    const done = s.results.length, total = s.steps.length;
+    const fails = s.results.filter(r => !r.ok);
+    body.innerHTML = `
+      <h3 class="text-xl font-semibold">${s.phase === 'running' ? s.runningTitle : (fails.length ? 'Concluído com falhas' : 'Concluído')} ${v2()}</h3>
+      <p class="text-xs mt-1" style="color: var(--c-on-surface-variant);">
+        ${s.phase === 'running' ? `${done} de ${total}…` : `${done - fails.length} de ${total} ok${s.stopped ? ' · interrompido' : ''}`}
+      </p>
+      <div class="w-full h-1.5 rounded-full overflow-hidden mt-3" style="background-color: var(--c-surface-container-highest);">
+        <div class="h-full rounded-full transition-all" style="width:${total ? done / total * 100 : 100}%; background-color: ${fails.length ? 'var(--c-parcial)' : 'var(--c-primary)'};"></div>
+      </div>
+      <div class="mt-3 flex flex-col gap-1.5 max-h-56 overflow-y-auto m3-scroll">
+        ${s.steps.map((st, i) => {
+          const r = s.results[i];
+          const icon = r ? (r.ok ? `<span style="color: var(--c-visivel)">${svg(I.check, 'w-4 h-4', 2.5)}</span>` : `<span style="color: var(--c-error)">${svg(I.close, 'w-4 h-4', 2.5)}</span>`)
+                         : (i === done && s.phase === 'running' ? `<span class="spin inline-block w-4 h-4 rounded-full border-2" style="border-color: var(--c-primary); border-top-color: transparent;"></span>` : '<span class="w-4 h-4 inline-block"></span>');
+          return `<div class="px-3 py-2 rounded-xl text-xs flex items-center gap-2.5" style="background-color: var(--c-surface-container);">
+              ${icon}<div class="min-w-0 flex-1"><p class="truncate font-medium">${esc(st.label)}</p>
+              ${r && !r.ok ? `<p class="truncate" style="color: var(--c-error);">${esc(r.error)}</p>` : ''}</div></div>`;
+        }).join('')}
+      </div>
+      <div class="mt-5 flex gap-3">
+        ${s.phase === 'running'
+          ? `<button data-act="run-stop" class="flex-1 h-12 rounded-full border text-sm font-semibold" style="border-color: var(--c-outline);">Parar após a atual</button>`
+          : `<button data-act="sheet-close" class="flex-1 h-12 rounded-full text-sm font-semibold" style="background-color: var(--c-primary); color: var(--c-on-primary);">Fechar</button>`}
+      </div>`;
+    return;
+  }
+
+  // ---- confirmações ----
+  if (s.type === 'move') {
+    const delta = s.items.reduce((d, it) => d + (s.visible ? it.total - it.active : -it.active), 0);
+    body.innerHTML = `
+      <h3 class="text-xl font-semibold">${s.visible ? 'Tornar visível no DLNA?' : 'Ocultar do DLNA?'}</h3>
+      <p class="text-xs mt-1" style="color: var(--c-on-surface-variant);">Move ${s.items.length} item(ns) para <code class="mono">${s.visible ? 'Videos/' : '.Arquivo/'}</code> no HD do Deco.</p>
+      ${impactBlock(g.active, g.active + delta, limit)}
+      <div class="mt-3 flex flex-col gap-1.5 max-h-36 overflow-y-auto m3-scroll">
+        ${s.items.map(it => `<div class="px-3 py-2 rounded-xl text-xs flex justify-between gap-2" style="background-color: var(--c-surface-container);">
+          <span class="font-medium truncate">${esc(it.name)}</span><span class="shrink-0" style="color: var(--c-on-surface-variant);">${fmt(s.visible ? it.total - it.active : it.active)} vídeos</span></div>`).join('')}
+      </div>
+      ${sheetButtons('Cancelar', 'run', s.visible ? 'Tornar visível' : 'Ocultar', g.active + delta > limit)}`;
+    return;
+  }
+
+  if (s.type === 'fix') {
+    body.innerHTML = `
+      <h3 class="text-xl font-semibold">Renomear ${s.plan.length} pasta(s)?</h3>
+      <p class="text-xs mt-1" style="color: var(--c-on-surface-variant);">Remove <code class="mono">( ) [ ] { } ! @ # $ % ^ &amp; + =</code>. Dá para desfazer depois, inclusive pelo script de PC.</p>
+      <div class="mt-3 flex flex-col gap-1.5 max-h-56 overflow-y-auto m3-scroll">
+        ${s.plan.map(p => `<div class="px-3 py-2 rounded-xl text-xs" style="background-color: var(--c-surface-container);">
+          <p class="truncate" style="color: var(--c-on-surface-variant);">${esc(p.from)}</p>
+          <p class="truncate font-semibold">→ ${esc(p.to)}</p>
+          ${p.path.length ? `<p class="truncate text-[10px] mt-0.5" style="color: var(--c-outline);">em ${esc(p.path.join(' / '))}</p>` : ''}</div>`).join('')}
+      </div>
+      ${v2('prévia')}
+      ${sheetButtons('Cancelar', 'run', 'Renomear', false)}`;
+    return;
+  }
+
+  if (s.type === 'undo') {
+    body.innerHTML = `
+      <h3 class="text-xl font-semibold">Desfazer ${state.renameMap.length} renomeação(ões)?</h3>
+      <div class="mt-3 flex flex-col gap-1.5 max-h-56 overflow-y-auto m3-scroll">
+        ${state.renameMap.map(r => `<div class="px-3 py-2 rounded-xl text-xs" style="background-color: var(--c-surface-container);">
+          <span class="font-medium">${esc(r.to)}</span> → <span>${esc(r.from)}</span></div>`).join('')}
+      </div>
+      ${sheetButtons('Cancelar', 'run', 'Restaurar nomes', false)}`;
+    return;
+  }
+
+  if (s.type === 'hideAll') {
+    body.innerHTML = `
+      <h3 class="text-xl font-semibold">Ocultar tudo?</h3>
+      <p class="text-sm mt-2" style="color: var(--c-on-surface-variant);">Move todas as pastas de <code class="mono">Videos/</code> para <code class="mono">.Arquivo/</code>. O DLNA fica vazio até você tornar algo visível.</p>
+      ${impactBlock(g.active, 0, limit)}
+      ${sheetButtons('Cancelar', 'run', 'Ocultar tudo', true)}`;
+    return;
+  }
+
+  if (s.type === 'reset') {
+    const exceeds = g.total > limit;
+    body.innerHTML = `
+      <h3 class="text-xl font-semibold">Reset completo?</h3>
+      <ol class="text-sm mt-2 list-decimal pl-5 flex flex-col gap-1" style="color: var(--c-on-surface-variant);">
+        <li>Desfaz ${state.renameMap.length} renomeação(ões) de pastas</li>
+        <li>Move tudo de <code class="mono">.Arquivo/</code> para <code class="mono">Videos/</code></li>
+      </ol>
+      ${impactBlock(g.active, g.total, limit)}
+      ${exceeds ? `
+        <label class="mt-3 flex items-start gap-2.5 text-xs cursor-pointer">
+          <input id="ackRisk" type="checkbox" ${s.ack ? 'checked' : ''} class="mt-0.5 w-4 h-4" style="accent-color: var(--c-error);" />
+          <span>Entendo que o DLNA vai passar do limite e pode travar. ${v2()}</span>
+        </label>` : ''}
+      ${sheetButtons('Cancelar', 'run', 'Executar reset', true, exceeds && !s.ack)}`;
+    const ack = document.getElementById('ackRisk');
+    if (ack) ack.onchange = () => { s.ack = ack.checked; renderSheet(); };
+  }
+}
+
+/** Converte a confirmação em passos e executa um por um (simulando a latência do SMB). */
+function runSheet() {
+  const s = state.sheet;
+  if (s.type === 'move') {
+    s.runningTitle = s.visible ? 'Tornando visível…' : 'Ocultando…';
+    s.steps = s.items.map(it => ({ label: it.name, run: () => {
+      if (FAILS.has(it.name)) throw new Error('Pasta em uso no Deco (STATUS_SHARING_VIOLATION)');
+      setAll(it.node, s.visible);
+    }}));
+  } else if (s.type === 'fix') {
+    s.runningTitle = 'Renomeando…';
+    s.steps = s.plan.map(p => ({ label: `${p.from} → ${p.to}`, run: () => {
+      const parent = nodeAt(p.path); const n = parent.children.find(c => c.name === p.from);
+      n.name = p.to; state.renameMap.push(p);
+    }}));
+  } else if (s.type === 'undo') {
+    s.runningTitle = 'Restaurando nomes…';
+    const list = [...state.renameMap].sort((a, b) => a.path.length - b.path.length);
+    s.steps = list.map(r => ({ label: `${r.to} → ${r.from}`, run: () => {
+      const n = nodeAt(r.path).children.find(c => c.name === r.to); n.name = r.from;
+      state.renameMap = state.renameMap.filter(x => x !== r);
+    }}));
+  } else if (s.type === 'hideAll') {
+    s.runningTitle = 'Ocultando tudo…';
+    s.steps = state.tree.children.filter(c => counts(c).active > 0).map(c => ({ label: c.name, run: () => setAll(c, false) }));
+    s.steps.push({ label: LOOSE, run: () => { state.tree.loose.active = 0; } });
+  } else if (s.type === 'reset') {
+    s.runningTitle = 'Executando reset…';
+    s.steps = [{ label: `Desfazer ${state.renameMap.length} renomeação(ões)`, run: () => {
+      [...state.renameMap].sort((a, b) => a.path.length - b.path.length).forEach(r => { nodeAt(r.path).children.find(c => c.name === r.to).name = r.from; });
+      state.renameMap = [];
+    }}].concat(state.tree.children.filter(c => counts(c).active < counts(c).total).map(c => ({ label: `${c.name} → Videos/`, run: () => {
+      if (FAILS.has(c.name)) throw new Error('Pasta em uso no Deco (STATUS_SHARING_VIOLATION)');
+      setAll(c, true);
+    }})));
+  }
+  s.phase = 'running'; s.results = []; s.stopped = false;
+  renderSheet();
+  const tick = () => {
+    if (!state.sheet || state.sheet !== s) return;
+    if (s.stopped || s.results.length >= s.steps.length) {
+      s.phase = 'done'; state.selection.clear();
+      if (s.results.some(r => r.ok)) state.showDecoReminder = true;
+      render(); return;
+    }
+    const step = s.steps[s.results.length];
+    try { step.run(); s.results.push({ ok: true }); } catch (e) { s.results.push({ ok: false, error: e.message }); }
+    renderSheet(); renderMain(); renderBanners();
+    setTimeout(tick, 450);
+  };
+  setTimeout(tick, 450);
+}
+
+// =========================================================================
+// RENDER RAIZ + EVENTOS
+// =========================================================================
+function renderMain() {
+  const m = document.getElementById('mainContent');
+  m.innerHTML = state.screen === 'library' ? renderLibrary() : state.screen === 'maintenance' ? renderMaintenance() : renderSettings();
+  const d = document.getElementById('diagInput');
+  if (d) d.oninput = () => { state.diagQuery = d.value; renderMain(); const n = document.getElementById('diagInput'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
+}
+function render() { renderTopBar(); renderBanners(); renderMain(); renderBottomBar(); renderSheet(); }
+
+let toastT;
+function toast(msg) {
+  const el = document.getElementById('m3Toast'); el.textContent = msg; el.classList.remove('hidden');
+  clearTimeout(toastT); toastT = setTimeout(() => el.classList.add('hidden'), 3200);
+}
+
+let scanTimers = [];
+function startScan() {
+  if (state.scan || !state.configured) return;
+  state.offline = false;
+  state.scan = { text: 'Escaneando… 92 pastas, 1.040 vídeos' }; render();
+  scanTimers = [
+    setTimeout(() => { if (state.scan) { state.scan.text = 'Escaneando… 230 pastas, 2.268 vídeos'; renderBanners(); } }, 900),
+    setTimeout(() => { if (state.scan) { state.scan.text = 'Escaneando… 361 pastas, 5.124 vídeos'; renderBanners(); } }, 1800),
+    setTimeout(() => { if (state.scan) { state.scan = null; state.lastScan = 'agora'; render(); toast('Biblioteca atualizada.'); } }, 2700),
+  ];
+}
+
+const darkMq = window.matchMedia('(prefers-color-scheme: dark)');
+function applyTheme() {
+  const t = state.themePref === 'system' ? (darkMq.matches ? 'dark' : 'light') : state.themePref;
+  document.getElementById('deviceRoot').dataset.theme = t;
+  document.getElementById('themeBtn').textContent = 'Tema: ' + { system: 'Sistema', light: 'Claro', dark: 'Escuro' }[state.themePref];
+}
+function setTheme(pref) { state.themePref = pref; applyTheme(); if (state.screen === 'settings') { readSettingsForm(); renderMain(); } }
+darkMq.addEventListener('change', applyTheme);
+
+const handlers = {
+  'theme': () => { const o = ['system', 'light', 'dark']; setTheme(o[(o.indexOf(state.themePref) + 1) % 3]); },
+  'theme-set': (el) => setTheme(el.dataset.key),
+  'notes': () => { const p = document.getElementById('notesPanel'); const open = p.classList.toggle('hidden') === false; document.body.classList.toggle('show-notes', open); },
+  'sim-scan': () => { state.screen = 'library'; startScan(); },
+  'sim-offline': () => { state.offline = !state.offline; state.scan = null; render(); },
+  'sim-firstrun': () => { state.configured = !state.configured; state.screen = 'library'; state.path = []; render(); },
+  'scan-stop': () => { scanTimers.forEach(clearTimeout); state.scan = null; render(); toast(`Varredura cancelada · mantidos os dados de ${state.lastScan}.`); },
+  'retry': () => startScan(),
+  'go-library': () => { state.screen = 'library'; state.connTest = null; render(); },
+  'go-maintenance': () => { state.screen = 'maintenance'; state.selection.clear(); render(); },
+  'go-settings': () => { state.screen = 'settings'; state.selection.clear(); render(); },
+  'up': () => { state.path.pop(); state.selection.clear(); state.filter = 'all'; render(); },
+  'crumb': (el) => { state.path = state.path.slice(0, +el.dataset.depth); state.selection.clear(); render(); },
+  'search-open': () => { state.searchActive = true; render(); document.getElementById('searchInput')?.focus(); },
+  'search-close': () => { state.searchActive = false; state.searchQuery = ''; render(); },
+  'filter': (el) => { state.filter = el.dataset.key; renderMain(); },
+  'open': (el) => {
+    if (state.selection.size > 0) return handlers.select(el);
+    state.path.push(el.dataset.key); state.filter = 'all'; state.searchActive = false; state.searchQuery = ''; render();
+    document.getElementById('mainContent').scrollTop = 0;
+  },
+  'noop': () => {},
+  'select': (el) => { const k = el.dataset.key; state.selection.has(k) ? state.selection.delete(k) : state.selection.add(k); render(); },
+  'sel-clear': () => { state.selection.clear(); render(); },
+  'sel-all': () => { const v = visibleItems(); const all = v.every(i => state.selection.has(i.key)); v.forEach(i => all ? state.selection.delete(i.key) : state.selection.add(i.key)); render(); },
+  'toggle': (el) => {
+    if (!canAct()) return toast(state.offline ? 'Sem conexão com o Deco.' : 'Aguarde o scan terminar.');
+    const it = levelItems().find(i => i.key === el.dataset.key);
+    state.sheet = { type: 'move', items: [it], visible: statusOf(it) !== 'visible' }; renderSheet();
+  },
+  'batch': (el) => {
+    const visible = el.dataset.visible === 'true';
+    const items = levelItems().filter(i => state.selection.has(i.key) && (visible ? i.active < i.total : i.active > 0));
+    if (!items.length) return toast(visible ? 'Tudo já está visível.' : 'Tudo já está oculto.');
+    state.sheet = { type: 'move', items, visible }; renderSheet();
+  },
+  'fix-names': () => { state.sheet = { type: 'fix', plan: plannedRenames() }; renderSheet(); },
+  'undo-names': () => { state.sheet = { type: 'undo' }; renderSheet(); },
+  'hide-all': () => { state.sheet = { type: 'hideAll' }; renderSheet(); },
+  'reset': () => { state.sheet = { type: 'reset', ack: false }; renderSheet(); },
+  'run': () => runSheet(),
+  'run-stop': () => { if (state.sheet) state.sheet.stopped = true; },
+  'sheet-close': () => { if (state.sheet?.phase === 'running') return; state.sheet = null; render(); },
+  'open-deco': () => toast('Abrindo o app Deco…'),
+  'dismiss-deco': () => { state.showDecoReminder = false; renderBanners(); },
+  'diag-sort': () => { state.diagSort = state.diagSort === 'name' ? 'count' : 'name'; renderMain(); },
+  'toggle-pass': () => { readSettingsForm(); state.showPassword = !state.showPassword; renderMain(); },
+  'conn-test': () => {
+    readSettingsForm();
+    const c = state.config;
+    state.connTest = !c.host || !c.share
+      ? { ok: false, msg: 'Informe o IP e o compartilhamento.' }
+      : state.offline ? { ok: false, msg: `Sem resposta de ${c.host}. Confira se está no Wi-Fi de casa.` }
+      : { ok: true, msg: `Conectado a //${c.host}/${c.share} como ${c.user || 'convidado'}. Pastas Videos/ e .Arquivo/ encontradas.` };
+    renderMain();
+  },
+  'conn-save': () => {
+    readSettingsForm();
+    if (!state.config.host || !state.config.share) { state.connTest = { ok: false, msg: 'Informe o IP e o compartilhamento.' }; return renderMain(); }
+    state.configured = true; state.connTest = null; state.screen = 'library'; render(); toast('Configurações salvas.'); startScan();
+  },
+};
+function readSettingsForm() {
+  const v = id => document.getElementById(id)?.value;
+  if (v('inpHost') === undefined) return;
+  state.config.host = v('inpHost').trim(); state.config.share = v('inpShare').trim();
+  state.config.user = v('inpUser').trim(); state.config.password = v('inpPass');
+  const l = parseInt(v('inpLimit'), 10); if (l > 0) state.config.maxVideos = l;
+}
+
+document.addEventListener('click', (e) => {
+  if (e.target.id === 'sheetScrim') return handlers['sheet-close']();
+  const el = e.target.closest('[data-act]');
+  if (!el || el.disabled) return;
+  const fn = handlers[el.dataset.act];
+  if (fn) { e.stopPropagation(); fn(el); }
+});
+
+applyTheme();
+render();
+</script>
+</body>
+</html>

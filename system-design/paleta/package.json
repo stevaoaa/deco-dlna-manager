@@ -1,0 +1,13 @@
+{
+  "name": "deco-dlna-paleta",
+  "private": true,
+  "type": "module",
+  "description": "Gera a paleta de cores (claro/escuro) do Deco DLNA Manager a partir das cores-semente",
+  "scripts": {
+    "gerar": "esbuild gerar.mjs --bundle --platform=node --format=esm --outfile=.gerar.bundle.mjs --log-level=warning && node .gerar.bundle.mjs"
+  },
+  "devDependencies": {
+    "@material/material-color-utilities": "0.4.0",
+    "esbuild": "^0.25.0"
+  }
+}
