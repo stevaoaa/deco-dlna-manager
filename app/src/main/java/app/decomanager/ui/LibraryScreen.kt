@@ -73,7 +73,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -108,7 +107,6 @@ fun LibraryScreen(
     onMaintenance: () -> Unit,
     onSettings: () -> Unit,
 ) {
-    val ctx = LocalContext.current
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(Filter.ALL) }
@@ -177,7 +175,7 @@ fun LibraryScreen(
             if (ui.preparing) LinearProgressIndicator(Modifier.fillMaxWidth())
             ui.error?.let { ErrorBanner(ui, onSettings = onSettings, onRetry = vm::rescan) }
             if (ui.pendingRestart && ui.error == null && ui.config.isComplete && !selecting) {
-                RestartBanner(onOpen = { openDecoApp(ctx) }, onDismiss = vm::dismissRestart)
+                TvRefreshBanner(onDismiss = vm::dismissRestart)
             }
 
             if (!ui.config.isComplete) {
@@ -419,7 +417,8 @@ private fun ErrorBanner(ui: UiState, onSettings: () -> Unit, onRetry: () -> Unit
 }
 
 @Composable
-private fun RestartBanner(onOpen: () -> Unit, onDismiss: () -> Unit) {
+/** Lembrete depois de mover/renomear: o app de mídia da TV só relê a lista quando é reaberto. */
+private fun TvRefreshBanner(onDismiss: () -> Unit) {
     val st = statusColors
     Row(
         Modifier.padding(horizontal = 14.dp, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))
@@ -429,20 +428,14 @@ private fun RestartBanner(onOpen: () -> Unit, onDismiss: () -> Unit) {
     ) {
         Icon(Icons.Filled.Info, null, tint = st.onParcialContainer, modifier = Modifier.size(20.dp))
         Text(
-            "Reinicie o Media Sharing no app Deco para o DLNA atualizar.",
+            "Para ver as mudanças na TV, saia e entre de novo no app de mídia.",
             Modifier.weight(1f),
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Medium,
             color = st.onParcialContainer,
         )
-        Button(
-            onClick = onOpen,
-            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = st.parcial, contentColor = st.onParcial),
-            contentPadding = PaddingValues(horizontal = 12.dp),
-            modifier = Modifier.height(34.dp),
-        ) { Text("Abrir Deco", style = MaterialTheme.typography.labelMedium) }
         IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
-            Icon(Icons.Filled.Close, "Já reiniciei", tint = st.onParcialContainer, modifier = Modifier.size(18.dp))
+            Icon(Icons.Filled.Close, "Entendi", tint = st.onParcialContainer, modifier = Modifier.size(18.dp))
         }
     }
 }

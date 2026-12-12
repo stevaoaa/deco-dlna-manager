@@ -130,7 +130,7 @@
           <li><b>Varredura cancelável e honesta:</b> mostra que os dados exibidos são do último scan; cancelar mantém o índice anterior.</li>
           <li><b>Erro de conexão:</b> dados em cache continuam visíveis, mas as chaves ficam desabilitadas até reconectar ("Sem Wi-Fi").</li>
           <li><b>Primeiro uso:</b> sem configuração, a Biblioteca mostra um estado vazio que leva às Configurações ("1º uso").</li>
-          <li><b>Aviso do Deco persistente:</b> continua até ser dispensado, mesmo reabrindo o app.</li>
+          <li><b>Lembrete persistente:</b> depois de uma mudança, avisa para sair e entrar de novo no app de mídia da TV (não precisa reiniciar o Deco); continua até ser dispensado.</li>
           <li><b>Estado das pastas:</b> resumo por área (Videos/ e .Arquivo/ com tamanho), barras com a parte visível, e as renomeações ativas.</li>
           <li><b>Limites alinhados ao app:</b> "próximo do teto" a partir de 80%.</li>
           <li><b>Vocabulário:</b> "Visível/Oculto" em toda a interface (filtros, chave, ações).</li>
@@ -377,11 +377,10 @@ function renderBanners() {
            style="background-color: var(--c-parcial-container); color: var(--c-on-parcial-container);">
         <div class="flex items-center gap-2.5 min-w-0">
           ${svg(I.info, 'w-5 h-5 shrink-0')}
-          <p class="text-xs leading-snug font-medium">Reinicie o <strong>Media Sharing</strong> no app Deco para o DLNA atualizar. ${v2('persiste')}</p>
+          <p class="text-xs leading-snug font-medium">Para ver as mudanças na TV, saia e entre de novo no <strong>app de mídia</strong>. ${v2('persiste')}</p>
         </div>
         <div class="flex items-center gap-1 shrink-0">
-          <button data-act="open-deco" class="px-2.5 py-1.5 rounded-full text-xs font-semibold" style="background-color: var(--c-parcial); color: var(--c-on-parcial);">Abrir Deco</button>
-          <button data-act="dismiss-deco" aria-label="Já reiniciei" title="Já reiniciei" class="w-7 h-7 rounded-full flex items-center justify-center hover:bg-black/10">${svg(I.close, 'w-4 h-4')}</button>
+          <button data-act="dismiss-deco" aria-label="Entendi" title="Entendi" class="w-7 h-7 rounded-full flex items-center justify-center hover:bg-black/10">${svg(I.close, 'w-4 h-4')}</button>
         </div>
       </div>`;
   }
@@ -987,7 +986,6 @@ const handlers = {
   'run': () => runSheet(),
   'run-stop': () => { if (state.sheet) state.sheet.stopped = true; },
   'sheet-close': () => { if (state.sheet?.phase === 'running') return; state.sheet = null; render(); },
-  'open-deco': () => toast('Abrindo o app Deco…'),
   'dismiss-deco': () => { state.showDecoReminder = false; renderBanners(); },
   'diag-sort': () => { state.diagSort = state.diagSort === 'name' ? 'count' : 'name'; renderMain(); },
   'toggle-pass': () => { readSettingsForm(); state.showPassword = !state.showPassword; renderMain(); },

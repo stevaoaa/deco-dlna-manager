@@ -82,7 +82,7 @@ const PARES = [
   ['onVisivelContainer', 'visivelContainer', 4.5, 'ícone/selo de pasta visível'],
   ['onParcialContainer', 'parcialContainer', 4.5, 'ícone/selo de pasta parcial'],
   ['onErrorContainer', 'errorContainer', 4.5, 'aviso de erro'],
-  ['onParcialContainer', 'parcialContainer', 4.5, 'aviso do Media Sharing'],
+  ['onParcialContainer', 'parcialContainer', 4.5, 'aviso de reabrir o app da TV'],
   ['outline', 'surfaceContainerLow', 3, 'borda da chave desligada'],
   ['visivel', 'surfaceContainerHighest', 3, 'barra de progresso (visível)'],
 ];
@@ -128,7 +128,7 @@ Esquema **Tonal Spot** do Material 3 (o padrão do Android), contraste padrão, 
 As cores semânticas são **harmonizadas** com a marca (o matiz é puxado levemente na direção do azul),
 para não brigarem com o resto da interface. Erro usa o vermelho padrão do Material 3.
 Os fundos de status (containers) usam saturação menor que o texto, para não ficarem berrantes no tema claro.
-O aviso "Reinicie o Media Sharing" usa o âmbar (\`parcialContainer\`): é um pedido de atenção.
+O aviso para reabrir o app de mídia da TV usa o âmbar (\`parcialContainer\`): é um pedido de atenção.
 
 O app segue o tema do sistema por padrão, com opção **Sistema / Claro / Escuro** nas Configurações.
 

@@ -16,7 +16,7 @@ O app esconde e mostra séries movendo pastas entre:
 
 Tudo é feito pelo SMB (acesso como convidado por padrão, ou com usuário e senha). Mover
 uma pasta é um rename feito no próprio Deco, então nenhum dado passa pelo celular.
-Depois de qualquer mudança, é preciso desativar e reativar o Media Sharing no app do Deco.
+Depois de qualquer mudança, basta sair e entrar de novo no app de mídia da TV para a lista atualizar.
 
 ## Funções
 

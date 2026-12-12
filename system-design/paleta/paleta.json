@@ -224,7 +224,7 @@
       {
         "fg": "onParcialContainer",
         "bg": "parcialContainer",
-        "uso": "aviso do Media Sharing",
+        "uso": "aviso de reabrir o app da TV",
         "min": 4.5,
         "ratio": 13.3,
         "ok": true
@@ -370,7 +370,7 @@
       {
         "fg": "onParcialContainer",
         "bg": "parcialContainer",
-        "uso": "aviso do Media Sharing",
+        "uso": "aviso de reabrir o app da TV",
         "min": 4.5,
         "ratio": 7.23,
         "ok": true

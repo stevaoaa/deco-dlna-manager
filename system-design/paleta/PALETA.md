@@ -13,7 +13,7 @@ Esquema **Tonal Spot** do Material 3 (o padrão do Android), contraste padrão, 
 As cores semânticas são **harmonizadas** com a marca (o matiz é puxado levemente na direção do azul),
 para não brigarem com o resto da interface. Erro usa o vermelho padrão do Material 3.
 Os fundos de status (containers) usam saturação menor que o texto, para não ficarem berrantes no tema claro.
-O aviso "Reinicie o Media Sharing" usa o âmbar (`parcialContainer`): é um pedido de atenção.
+O aviso para reabrir o app de mídia da TV usa o âmbar (`parcialContainer`): é um pedido de atenção.
 
 O app segue o tema do sistema por padrão, com opção **Sistema / Claro / Escuro** nas Configurações.
 
@@ -87,6 +87,6 @@ Mínimo **4,5:1** para texto e **3:1** para elementos gráficos (ícones grandes
 | ícone/selo de pasta visível | `onVisivelContainer` / `visivelContainer` | 4,5 | 13,18:1 ✅ | 7,26:1 ✅ |
 | ícone/selo de pasta parcial | `onParcialContainer` / `parcialContainer` | 4,5 | 13,30:1 ✅ | 7,23:1 ✅ |
 | aviso de erro | `onErrorContainer` / `errorContainer` | 4,5 | 7,24:1 ✅ | 7,24:1 ✅ |
-| aviso do Media Sharing | `onParcialContainer` / `parcialContainer` | 4,5 | 13,30:1 ✅ | 7,23:1 ✅ |
+| aviso de reabrir o app da TV | `onParcialContainer` / `parcialContainer` | 4,5 | 13,30:1 ✅ | 7,23:1 ✅ |
 | borda da chave desligada | `outline` / `surfaceContainerLow` | 3 | 4,06:1 ✅ | 5,41:1 ✅ |
 | barra de progresso (visível) | `visivel` / `surfaceContainerHighest` | 3 | 4,97:1 ✅ | 7,23:1 ✅ |
