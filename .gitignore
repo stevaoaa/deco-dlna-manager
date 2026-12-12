@@ -21,3 +21,7 @@ screenshots/
 # IDE
 .idea/
 *.iml
+
+# Gerador da paleta (system-design/paleta)
+node_modules/
+.gerar.bundle.mjs
