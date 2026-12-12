@@ -37,9 +37,13 @@ O app segue o tema do sistema por padrão, com opção **Sistema / Claro / Escur
 | `onError` | ![](https://placehold.co/14x14/ffffff/ffffff.png) `#ffffff` | ![](https://placehold.co/14x14/690005/690005.png) `#690005` |
 | `errorContainer` | ![](https://placehold.co/14x14/ffdad6/ffdad6.png) `#ffdad6` | ![](https://placehold.co/14x14/93000a/93000a.png) `#93000a` |
 | `onErrorContainer` | ![](https://placehold.co/14x14/93000a/93000a.png) `#93000a` | ![](https://placehold.co/14x14/ffdad6/ffdad6.png) `#ffdad6` |
+| `background` | ![](https://placehold.co/14x14/f9f9ff/f9f9ff.png) `#f9f9ff` | ![](https://placehold.co/14x14/111318/111318.png) `#111318` |
+| `onBackground` | ![](https://placehold.co/14x14/191c20/191c20.png) `#191c20` | ![](https://placehold.co/14x14/e1e2e9/e1e2e9.png) `#e1e2e9` |
 | `surface` | ![](https://placehold.co/14x14/f9f9ff/f9f9ff.png) `#f9f9ff` | ![](https://placehold.co/14x14/111318/111318.png) `#111318` |
 | `surfaceDim` | ![](https://placehold.co/14x14/d9dae0/d9dae0.png) `#d9dae0` | ![](https://placehold.co/14x14/111318/111318.png) `#111318` |
 | `surfaceBright` | ![](https://placehold.co/14x14/f9f9ff/f9f9ff.png) `#f9f9ff` | ![](https://placehold.co/14x14/37393e/37393e.png) `#37393e` |
+| `surfaceVariant` | ![](https://placehold.co/14x14/e0e2ec/e0e2ec.png) `#e0e2ec` | ![](https://placehold.co/14x14/43474e/43474e.png) `#43474e` |
+| `surfaceTint` | ![](https://placehold.co/14x14/3d5f90/3d5f90.png) `#3d5f90` | ![](https://placehold.co/14x14/a7c8ff/a7c8ff.png) `#a7c8ff` |
 | `surfaceContainerLowest` | ![](https://placehold.co/14x14/ffffff/ffffff.png) `#ffffff` | ![](https://placehold.co/14x14/0c0e13/0c0e13.png) `#0c0e13` |
 | `surfaceContainerLow` | ![](https://placehold.co/14x14/f3f3fa/f3f3fa.png) `#f3f3fa` | ![](https://placehold.co/14x14/191c20/191c20.png) `#191c20` |
 | `surfaceContainer` | ![](https://placehold.co/14x14/ededf4/ededf4.png) `#ededf4` | ![](https://placehold.co/14x14/1d2024/1d2024.png) `#1d2024` |

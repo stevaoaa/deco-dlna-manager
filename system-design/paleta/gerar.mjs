@@ -7,10 +7,11 @@
 //   paleta.css   → variáveis CSS usadas pelo protótipo (claro em :root, escuro em [data-theme="dark"])
 //   paleta.json  → todos os tokens em hex, para gerar o Color.kt do app
 //   PALETA.md    → tabela de tokens + verificação de contraste (WCAG)
+//   ../../app/src/main/java/app/decomanager/ui/theme/Palette.kt → esquemas do app (Compose)
 import {
   argbFromHex, hexFromArgb, Hct, SchemeTonalSpot, MaterialDynamicColors, Blend, TonalPalette,
 } from '@material/material-color-utilities';
-import { writeFileSync } from 'node:fs';
+import { writeFileSync, mkdirSync } from 'node:fs';
 
 // ── Sementes ───────────────────────────────────────────────────────────────
 const SEMENTES = {
@@ -29,7 +30,7 @@ const PAPEIS = [
   'secondary', 'onSecondary', 'secondaryContainer', 'onSecondaryContainer',
   'tertiary', 'onTertiary', 'tertiaryContainer', 'onTertiaryContainer',
   'error', 'onError', 'errorContainer', 'onErrorContainer',
-  'surface', 'surfaceDim', 'surfaceBright',
+  'background', 'onBackground', 'surface', 'surfaceDim', 'surfaceBright', 'surfaceVariant', 'surfaceTint',
   'surfaceContainerLowest', 'surfaceContainerLow', 'surfaceContainer', 'surfaceContainerHigh', 'surfaceContainerHighest',
   'onSurface', 'onSurfaceVariant', 'outline', 'outlineVariant',
   'inverseSurface', 'inverseOnSurface', 'inversePrimary', 'scrim',
@@ -150,6 +151,36 @@ ${PARES.map(([fg, bg, min, uso], i) => {
 }).join('\n')}
 `;
 writeFileSync('PALETA.md', md);
+
+// Kotlin (Compose): ColorScheme do Material 3 + cores de status
+const KT_DIR = '../../app/src/main/java/app/decomanager/ui/theme';
+const argb = hex => '0xFF' + hex.slice(1).toUpperCase();
+const STATUS = ['visivel', 'onVisivel', 'visivelContainer', 'onVisivelContainer', 'parcial', 'onParcial', 'parcialContainer', 'onParcialContainer'];
+const ktScheme = (fn, t) => `${fn}(\n${PAPEIS.map(k => `    ${k} = Color(${argb(t[k])}),`).join('\n')}\n)`;
+const ktStatus = t => `StatusColors(\n${STATUS.map(k => `    ${k} = Color(${argb(t[k])}),`).join('\n')}\n)`;
+mkdirSync(KT_DIR, { recursive: true });
+writeFileSync(`${KT_DIR}/Palette.kt`,
+`// GERADO por system-design/paleta/gerar.mjs — não editar à mão.
+// Sementes: marca ${SEMENTES.marca}, visível ${SEMENTES.visivel}, parcial ${SEMENTES.parcial}
+package app.decomanager.ui.theme
+
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.ui.graphics.Color
+
+/** Cores de status do app (fora do ColorScheme padrão do Material 3). */
+data class StatusColors(
+${STATUS.map(k => `    val ${k}: Color,`).join('\n')}
+)
+
+val LightColors = ${ktScheme('lightColorScheme', temas.claro)}
+
+val DarkColors = ${ktScheme('darkColorScheme', temas.escuro)}
+
+val LightStatus = ${ktStatus(temas.claro)}
+
+val DarkStatus = ${ktStatus(temas.escuro)}
+`);
 
 console.log(`paleta gerada · ${falhas === 0 ? 'todos os pares de contraste OK' : falhas + ' par(es) abaixo do mínimo'}`);
 for (const [nome, v] of Object.entries(verif)) for (const x of v) if (!x.ok) console.log(`  ✗ ${nome}: ${x.uso} (${x.fg}/${x.bg}) = ${x.ratio}:1 < ${x.min}`);
