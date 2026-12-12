@@ -15,6 +15,9 @@ local.properties
 # APK compilado (./gradlew dist)
 dist/
 
+# Prints do app (ficam só local)
+screenshots/
+
 # IDE
 .idea/
 *.iml
