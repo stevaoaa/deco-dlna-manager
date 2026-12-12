@@ -103,9 +103,10 @@ fun ActionSheet(ui: UiState, vm: MainViewModel) {
                     ItemList(sheet.plan) { p ->
                         Text(p.oldName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("→ ${p.newName}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        val parent = areaRelOf(p.oldPath)?.second?.let(::parentRel).orEmpty()
-                        if (parent.isNotEmpty()) {
-                            Text("em ${parent.replace("/", " / ")}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        // A mesma pasta pode existir nas duas áreas (parte visível, parte oculta).
+                        areaRelOf(p.oldPath)?.let { (area, rel) ->
+                            val where = (listOf(area.root) + parentRel(rel).split('/').filter { it.isNotEmpty() }).joinToString(" / ")
+                            Text("em $where", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                     Buttons(close, vm::confirm, "Renomear")
