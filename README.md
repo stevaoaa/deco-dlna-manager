@@ -1,18 +1,39 @@
 # Deco DLNA Manager (Android)
 
 App Android para controlar o que aparece no servidor DLNA do roteador **TP-Link Deco**,
-direto pelo celular. É o port do script `deco-manager.py`, que fazia isso pelo PC
-com o HD do Deco montado via SMB.
+direto pelo celular.
+
+<p align="center">
+  <img src="docs/screenshots/01-biblioteca.png" width="24%" alt="Biblioteca com o contador de vídeos visíveis">
+  <img src="docs/screenshots/02-pasta.png" width="24%" alt="Dentro de uma pasta: filmes por gênero">
+  <img src="docs/screenshots/03-limite.png" width="24%" alt="Confirmação avisando que a mudança passa do limite">
+  <img src="docs/screenshots/04-execucao.png" width="24%" alt="Resultado da execução, item a item">
+</p>
+
+## Por que existe
+
+O Deco tem um servidor de mídia (DLNA) que compartilha os vídeos de um HD externo ligado nele.
+Na prática, percebi que ele **não indexava todo o conteúdo do HD**: parte das séries e filmes
+simplesmente não aparecia na TV. Investigando, vi que o indexador parece ter um **limite de
+arquivos** (na casa de ~5.600 vídeos): passou disso, ele trava ou para no meio.
+
+Depois percebi também que ele **ignora arquivos e pastas ocultos** (nome começando com ponto).
+Daí veio a ideia: em vez de apagar coisas do HD, manter tudo lá e só **esconder** o que não está
+sendo assistido, movendo pastas entre `Videos/` e uma pasta oculta `.Arquivo/`. Assim o que fica
+visível cabe no limite.
+
+Primeiro isso virou um script em Python, rodando no PC com o HD montado via SMB
+(está em [`scripts/`](#script-de-pc)). Funcionava, mas exigia ligar o computador para trocar o que
+aparece na TV. O app leva o mesmo controle para o celular, mais flexível e na palma da mão.
 
 ## Como funciona
 
-O Deco indexa só a pasta `Videos/` do HD USB e trava se passar de ~5600 vídeos.
-O app esconde e mostra séries movendo pastas entre:
+O app esconde e mostra séries e filmes movendo pastas entre:
 
 | Pasta        | Papel                                                        |
 |--------------|--------------------------------------------------------------|
-| `Videos/`    | visível pro DLNA (ativo)                                     |
-| `.Arquivo/`  | oculto                                                       |
+| `Videos/`    | visível pro DLNA                                             |
+| `.Arquivo/`  | oculto (o Deco ignora pastas que começam com ponto)          |
 
 Tudo é feito pelo SMB (acesso como convidado por padrão, ou com usuário e senha). Mover
 uma pasta é um rename feito no próprio Deco, então nenhum dado passa pelo celular.
@@ -32,6 +53,15 @@ Depois de qualquer mudança, basta sair e entrar de novo no app de mídia da TV 
 
 O mapa de renomeações (`.deco-manager-renames.json`) usa o mesmo formato do script de PC,
 então os dois podem ser usados alternadamente.
+
+<p align="center">
+  <img src="docs/screenshots/05-manutencao.png" width="24%" alt="Manutenção e estado das pastas no HD">
+  <img src="docs/screenshots/06-corrigir-nomes.png" width="24%" alt="Prévia da correção de nomes de pastas">
+  <img src="docs/screenshots/07-tema-claro.png" width="24%" alt="Biblioteca no tema claro com o lembrete de reabrir o app da TV">
+  <img src="docs/screenshots/08-configuracoes.png" width="24%" alt="Configurações no tema claro">
+</p>
+
+<sub>Prints feitos no emulador com uma biblioteca de demonstração (servidor Samba local), não com um HD real.</sub>
 
 ## Script de PC
 

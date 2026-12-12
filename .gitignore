@@ -16,7 +16,7 @@ local.properties
 dist/
 
 # Prints do app (ficam só local)
-screenshots/
+/screenshots/
 
 # IDE
 .idea/
