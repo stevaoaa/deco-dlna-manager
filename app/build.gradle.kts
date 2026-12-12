@@ -83,3 +83,14 @@ tasks.withType<Test>().configureEach {
     environment("DECO_IT", System.getenv("DECO_IT") ?: "")
     testLogging { events("passed", "failed", "skipped"); showStandardStreams = true }
 }
+
+// ./gradlew dist → compila o release e deixa o APK em dist/DecoDLNA.apk (pasta fora do git)
+tasks.register<Copy>("dist") {
+    group = "build"
+    description = "Compila o release e copia o APK para dist/"
+    dependsOn("assembleRelease")
+    from(layout.buildDirectory.dir("outputs/apk/release"))
+    include("*.apk")
+    rename { "DecoDLNA.apk" }
+    into(rootProject.layout.projectDirectory.dir("dist"))
+}

@@ -12,6 +12,9 @@ app/build/
 local.properties
 *.apk
 
+# APK compilado (./gradlew dist)
+dist/
+
 # IDE
 .idea/
 *.iml

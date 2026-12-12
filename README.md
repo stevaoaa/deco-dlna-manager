@@ -49,8 +49,8 @@ no primeiro uso. Usuário e senha do SMB nunca entram no build: são informados 
 
 ```sh
 echo "sdk.dir=/caminho/do/android-sdk" > local.properties
-./gradlew assembleRelease
-# APK: app/build/outputs/apk/release/app-release.apk (assinado com a chave de debug)
+./gradlew dist
+# APK: dist/DecoDLNA.apk (assinado com a chave de debug)
 ```
 
 ### Testes
