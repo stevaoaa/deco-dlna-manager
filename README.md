@@ -13,7 +13,6 @@ O app esconde e mostra séries movendo pastas entre:
 |--------------|--------------------------------------------------------------|
 | `Videos/`    | visível pro DLNA (ativo)                                     |
 | `.Arquivo/`  | oculto                                                       |
-| `.HEVC/`     | quarentena de arquivos HEVC, que travam o indexador          |
 
 Tudo é feito pelo SMB (acesso como convidado por padrão, ou com usuário e senha). Mover
 uma pasta é um rename feito no próprio Deco, então nenhum dado passa pelo celular.
@@ -23,13 +22,12 @@ Depois de qualquer mudança, é preciso desativar e reativar o Media Sharing no 
 
 - Lista séries e subpastas com status ativo / parcial / desativado e o contador `ativos / limite`
 - Ativar e desativar em qualquer nível, uma pasta ou várias (segure para selecionar)
-- Quarentena e restauração de HEVC (detecta o codec lendo só o cabeçalho de MKV/MP4/M4V/TS)
 - Corrigir e desfazer nomes de pastas com caracteres que travam o DLNA
 - Reset completo e estado das pastas
 - IP, compartilhamento, usuário e limite configuráveis
 
 O mapa de renomeações (`.deco-manager-renames.json`) usa o mesmo formato do script de PC,
-então os dois podem ser usados alternadamente. A conversão HEVC → H.264 continua só no PC.
+então os dois podem ser usados alternadamente.
 
 ## Build
 
@@ -59,7 +57,6 @@ echo "sdk.dir=/caminho/do/android-sdk" > local.properties
 
 ```sh
 ./gradlew testDebugUnitTest                         # lógica e paths
-CLIPS_DIR=/pasta/com/clipes ./gradlew testDebugUnitTest   # detecção de HEVC; nome do clipe começa com o codec (hevc*.mkv, h264*.mp4…)
 DECO_IT=1 ./gradlew testDebugUnitTest               # contra o Deco real, usando o .env (veja os comentários em DecoRepoIntegrationTest)
 ```
 

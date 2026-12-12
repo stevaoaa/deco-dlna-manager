@@ -9,7 +9,7 @@ import java.nio.file.Files
 
 /**
  * Fluxo completo com uma série falsa "zz-teste-app" (criada pelo script de teste em .Arquivo/):
- *   .Arquivo/zz-teste-app/S01/{ep1 h264, ep2 hevc}.mkv
+ *   .Arquivo/zz-teste-app/S01/{ep1,ep2}.mkv
  *   .Arquivo/zz-teste-app/S02/ep3.mkv
  */
 class DecoRepoIntegrationTest {
@@ -21,7 +21,6 @@ class DecoRepoIntegrationTest {
         val cfg = ServerConfig()
         val fs = SmbFs(cfg)
         val repo = DecoRepo(fs, cfg, Files.createTempDirectory("deco").toFile())
-        val log: Log = { println("   $it") }
 
         fun item(path: String, name: String) = repo.index!!.level(path).first { it.name == name }
 
@@ -45,17 +44,7 @@ class DecoRepoIntegrationTest {
         assertTrue(t.fullyActive); assertEquals(3, t.active)
         assertFalse("sobra em .Arquivo", fs.exists(smbPath(Area.ARQUIVO, T)))
 
-        // C) quarentena do ep2 (HEVC) e restauração
-        val ep2 = repo.index!!.files.first { it.area == Area.VIDEOS && it.rel == "$T/S01/ep2.mkv" }
-        val found = fs.withReader(smbPath(ep2.area, ep2.rel)) { VideoProbe.isHevc(ep2.name, it) }
-        assertTrue("ep2 deveria ser HEVC", found)
-        assertEquals(1, repo.quarantine(listOf(ep2), { false }, log))
-        assertTrue(fs.exists(smbPath(Area.HEVC, "Videos/$T/S01/ep2.mkv")))
-        assertEquals(2, item("", T).active)
-        assertEquals(1, repo.restoreHevc({ false }, log))
-        assertEquals(3, item("", T).active)
-
-        // D) desativa → volta pra .Arquivo
+        // C) desativa → volta pra .Arquivo
         assertTrue(repo.moveItem("", item("", T), activate = false))
         t = item("", T)
         println("após desativar: $t")

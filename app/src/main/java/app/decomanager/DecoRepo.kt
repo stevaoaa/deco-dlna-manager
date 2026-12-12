@@ -9,7 +9,7 @@ typealias Cancelled = () -> Boolean
 /**
  * Port das operações do deco-manager.py sobre o SMB.
  *
- * Mantém um índice em memória (todos os vídeos de Videos/, .Arquivo/ e .HEVC/), assim
+ * Mantém um índice em memória (todos os vídeos de Videos/ e .Arquivo/), assim
  * navegar entre níveis não precisa reescanear o HD; depois de cada operação só as
  * pastas afetadas são relidas.
  *
@@ -23,34 +23,18 @@ class DecoRepo(private val fs: SmbFs, private val cfg: ServerConfig, private val
         private set
 
     private val indexFile get() = File(dataDir, "index-${cfg.cacheKey.hashCode()}.json")
-    private val hevcCacheFile get() = File(dataDir, "hevc-cache-${cfg.cacheKey.hashCode()}.json")
-    private val hevcCache = HashMap<String, Boolean>()
 
     fun close() = fs.close()
 
     // ── Cache local ──────────────────────────────────────────────
 
     fun loadCache(): MediaIndex? {
-        runCatching {
-            if (hevcCacheFile.exists()) {
-                val o = JSONObject(hevcCacheFile.readText())
-                o.keys().forEach { hevcCache[it] = o.getBoolean(it) }
-            }
-        }
         index = runCatching { if (indexFile.exists()) MediaIndex.fromJson(indexFile.readText()) else null }.getOrNull()
         return index
     }
 
     private fun saveIndex() {
         index?.let { idx -> runCatching { indexFile.writeText(idx.toJson()) } }
-    }
-
-    private fun saveHevcCache() {
-        runCatching {
-            val o = JSONObject()
-            hevcCache.forEach { (k, v) -> o.put(k, v) }
-            hevcCacheFile.writeText(o.toString())
-        }
     }
 
     // ── Scan ─────────────────────────────────────────────────────
@@ -276,100 +260,6 @@ class DecoRepo(private val fs: SmbFs, private val cfg: ServerConfig, private val
 
     fun persist() = saveIndex()
 
-    // ── HEVC ─────────────────────────────────────────────────────
-
-    fun findHevc(
-        areas: Set<Area>,
-        cancelled: Cancelled,
-        progress: (done: Int, total: Int, name: String) -> Unit,
-        log: Log,
-    ): List<VideoFile> {
-        val idx = index ?: return emptyList()
-        val candidates = idx.files.filter { it.area in areas && extOf(it.name) in PROBE_EXTS }
-        val found = ArrayList<VideoFile>()
-        var errors = 0
-        for ((i, f) in candidates.withIndex()) {
-            if (cancelled()) break
-            progress(i, candidates.size, f.name)
-            val key = "${f.area.root}/${f.rel}|${f.size}|${f.mtime}"
-            val hevc = hevcCache[key] ?: try {
-                fs.withReader(smbPath(f.area, f.rel)) { VideoProbe.isHevc(f.name, it) }
-                    .also { hevcCache[key] = it }
-            } catch (e: Exception) {
-                errors++
-                if (errors <= 5) log("⚠ não consegui ler ${f.rel}: ${e.message}")
-                false
-            }
-            if (hevc) found += f
-            if (i % 50 == 49) saveHevcCache()
-        }
-        progress(candidates.size, candidates.size, "")
-        saveHevcCache()
-        if (errors > 5) log("⚠ … e mais ${errors - 5} arquivo(s) ilegível(is)")
-        return found
-    }
-
-    fun quarantine(files: List<VideoFile>, cancelled: Cancelled, log: Log): Int {
-        var ok = 0
-        for (f in files) {
-            if (cancelled()) break
-            val destRel = "${f.area.root}/${f.rel}"
-            val dest = smbPath(Area.HEVC, destRel)
-            fs.mkdirs(smbPath(Area.HEVC, parentRel(destRel)))
-            if (tryMove(smbPath(f.area, f.rel), dest)) {
-                ok++
-                log("🔒 ${f.rel}… ok")
-                updateIndex { list, dirs ->
-                    list.remove(f)
-                    list += f.copy(area = Area.HEVC, rel = destRel)
-                    addDirChain(dirs, Area.HEVC, parentRel(destRel))
-                }
-                pruneUp(f.area, f.parent)
-            } else {
-                log("🔒 ${f.rel}… falhou")
-            }
-        }
-        saveIndex()
-        return ok
-    }
-
-    fun quarantined(): List<VideoFile> = index?.files?.filter { it.area == Area.HEVC } ?: emptyList()
-
-    /** Pra onde volta um arquivo de .HEVC/ (o 1º nível indica a origem). */
-    private fun restoreTarget(f: VideoFile): Pair<Area, String> {
-        val first = f.rel.substringBefore('/')
-        val rest = f.rel.substringAfter('/', "")
-        return when {
-            rest.isEmpty() -> Area.VIDEOS to f.rel
-            first == Area.ARQUIVO.root -> Area.ARQUIVO to rest
-            first == Area.VIDEOS.root -> Area.VIDEOS to rest
-            else -> Area.VIDEOS to f.rel
-        }
-    }
-
-    fun restoreHevc(cancelled: Cancelled, log: Log): Int {
-        var ok = 0
-        for (f in quarantined()) {
-            if (cancelled()) break
-            val (area, rel) = restoreTarget(f)
-            fs.mkdirs(smbPath(area, parentRel(rel)))
-            if (tryMove(smbPath(Area.HEVC, f.rel), smbPath(area, rel))) {
-                ok++
-                log("🔓 $rel… ok")
-                updateIndex { list, dirs ->
-                    list.remove(f)
-                    list += f.copy(area = area, rel = rel)
-                    addDirChain(dirs, area, parentRel(rel))
-                }
-                pruneUp(Area.HEVC, f.parent)
-            } else {
-                log("🔓 $rel… falhou")
-            }
-        }
-        saveIndex()
-        return ok
-    }
-
     // ── Nomes problemáticos ──────────────────────────────────────
 
     data class RenamePlan(val oldPath: String, val newPath: String) {
@@ -469,17 +359,13 @@ class DecoRepo(private val fs: SmbFs, private val cfg: ServerConfig, private val
 
     // ── Reset ────────────────────────────────────────────────────
 
-    /** Reset completo: desfaz renomeações, restaura HEVC e move tudo de .Arquivo/ pra Videos/. */
+    /** Reset completo: desfaz renomeações e move tudo de .Arquivo/ pra Videos/. */
     fun resetAll(cancelled: Cancelled, log: Log) {
-        log("[1/3] Restaurando nomes…")
+        log("[1/2] Restaurando nomes…")
         val n = applyUnfix { log("   $it") }
         log("   ✔ $n nome(s) restaurado(s)")
 
-        log("[2/3] Restaurando HEVC…")
-        val h = restoreHevc(cancelled) { log("   $it") }
-        log("   ✔ $h arquivo(s) restaurado(s)")
-
-        log("[3/3] Movendo .Arquivo/ → Videos/…")
+        log("[2/2] Movendo .Arquivo/ → Videos/…")
         var series = 0
         var merged = 0
         for (e in fs.listOrNull(Area.ARQUIVO.root).orEmpty().sortedBy { it.name.lowercase() }) {

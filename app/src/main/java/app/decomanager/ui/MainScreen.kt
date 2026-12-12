@@ -262,9 +262,6 @@ private fun ToolsMenu(
         }
         entry(if (atRoot) "Desativar todas" else "Desativar tudo deste nível") { vm.requestDeactivateAll() }()
         HorizontalDivider()
-        entry("🔒 Quarentenar HEVC") { vm.quarantineHevc() }()
-        entry("🔓 Restaurar HEVC") { vm.restoreHevc() }()
-        HorizontalDivider()
         entry("📝 Corrigir nomes de pastas") { vm.fixNames() }()
         entry("↩ Desfazer renomeações") { vm.unfixNames() }()
         HorizontalDivider()
@@ -306,9 +303,7 @@ private fun HeaderCard(ui: UiState) {
             )
             Spacer(Modifier.size(8.dp))
             Text("Total no HD: $all", style = MaterialTheme.typography.bodyMedium)
-            val hevc = idx.count(Area.HEVC)
             val chips = buildList {
-                if (hevc > 0) add("🔒 $hevc HEVC em quarentena")
                 if (ui.renameCount > 0) add("📝 ${ui.renameCount} renomeação(ões)")
             }
             if (chips.isNotEmpty()) {

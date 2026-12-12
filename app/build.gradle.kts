@@ -80,7 +80,6 @@ dependencies {
 }
 
 tasks.withType<Test>().configureEach {
-    environment("CLIPS_DIR", System.getenv("CLIPS_DIR") ?: "")
     environment("DECO_IT", System.getenv("DECO_IT") ?: "")
     testLogging { events("passed", "failed", "skipped"); showStandardStreams = true }
 }

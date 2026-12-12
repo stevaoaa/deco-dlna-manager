@@ -281,64 +281,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    // ── HEVC ─────────────────────────────────────────────────────
-
-    fun quarantineHevc() = runTask("Procurando HEVC") { cancelled ->
-        log("Analisando cabeçalhos em Videos/ e .Arquivo/…")
-        log("(arquivos já analisados antes ficam em cache)")
-        val found = repo.findHevc(
-            setOf(Area.VIDEOS, Area.ARQUIVO), cancelled,
-            progress = { d, t, n -> progress(if (t == 0) 1f else d.toFloat() / t, if (n.isEmpty()) null else "[$d/$t] $n") },
-            log = this::log,
-        )
-        if (cancelled()) return@runTask null
-        if (found.isEmpty()) {
-            log("✔ Nenhum arquivo HEVC encontrado.")
-            return@runTask null
-        }
-        val mb = found.sumOf { it.size } / (1024.0 * 1024.0)
-        ConfirmUi(
-            title = "Quarentenar ${found.size} arquivo(s) HEVC?",
-            message = "${"%,.0f".format(mb)} MB serão movidos pra .HEVC/",
-            lines = found.map { "${it.area.root}/${it.rel}" },
-            confirmLabel = "Quarentenar",
-        ) {
-            runTask("Quarentenando HEVC") { c ->
-                val n = repo.quarantine(found, c, this::log)
-                log("")
-                log("✔ $n arquivo(s) movido(s) pra .HEVC/")
-                if (n > 0) _ui.update { it.copy(pendingRestart = true) }
-                null
-            }
-        }
-    }
-
-    fun restoreHevc() {
-        val list = repo.quarantined()
-        if (list.isEmpty()) {
-            _ui.update { it.copy(message = "Nenhum arquivo em quarentena.") }
-            return
-        }
-        _ui.update {
-            it.copy(
-                confirm = ConfirmUi(
-                    title = "Restaurar ${list.size} arquivo(s) da quarentena?",
-                    warning = "⚠ Lembre que HEVC pode travar o indexador!",
-                    lines = list.map { f -> f.rel },
-                    confirmLabel = "Restaurar",
-                ) {
-                    runTask("Restaurando HEVC") { c ->
-                        val n = repo.restoreHevc(c, this::log)
-                        log("")
-                        log("✔ $n arquivo(s) restaurado(s).")
-                        if (n > 0) _ui.update { it.copy(pendingRestart = true) }
-                        null
-                    }
-                }
-            )
-        }
-    }
-
     // ── Nomes ────────────────────────────────────────────────────
 
     fun fixNames() = runTask("Buscando pastas problemáticas") {
@@ -398,16 +340,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun requestReset() {
         val s = _ui.value
-        val hevc = s.index?.count(Area.HEVC) ?: 0
         val arquivo = s.index?.count(Area.ARQUIVO) ?: 0
         _ui.update {
             it.copy(
                 confirm = ConfirmUi(
                     title = "Reset completo?",
                     message = "1. Desfazer renomeações de pastas (${s.renameCount})\n" +
-                        "2. Restaurar HEVC da quarentena ($hevc)\n" +
-                        "3. Mover tudo de .Arquivo/ de volta pra Videos/ ($arquivo vídeos)",
-                    warning = if ((s.index?.count(Area.VIDEOS) ?: 0) + arquivo + hevc > s.config.maxVideos)
+                        "2. Mover tudo de .Arquivo/ de volta pra Videos/ ($arquivo vídeos)",
+                    warning = if ((s.index?.count(Area.VIDEOS) ?: 0) + arquivo > s.config.maxVideos)
                         "⚠ O total vai passar do limite de ${s.config.maxVideos} vídeos ativos." else null,
                     confirmLabel = "Executar reset",
                 ) {

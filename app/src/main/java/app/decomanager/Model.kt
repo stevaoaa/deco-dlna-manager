@@ -7,12 +7,10 @@ import org.json.JSONObject
  * Pastas na raiz do compartilhamento — mesmas do deco-manager.py:
  *   Videos/    → visível pro DLNA (ativo)
  *   .Arquivo/  → oculto
- *   .HEVC/     → quarentena de HEVC (preserva Videos/ ou .Arquivo/ como 1º nível)
  */
 enum class Area(val root: String) {
     VIDEOS("Videos"),
-    ARQUIVO(".Arquivo"),
-    HEVC(".HEVC");
+    ARQUIVO(".Arquivo");
 
     companion object {
         fun fromRoot(root: String): Area? = entries.firstOrNull { it.root == root }
@@ -20,7 +18,6 @@ enum class Area(val root: String) {
 }
 
 val VIDEO_EXTS = setOf("mkv", "avi", "mp4", "ts", "wmv", "flv", "mov", "m4v", "mpg", "mpeg", "vob")
-val PROBE_EXTS = setOf("mkv", "mp4", "ts", "m4v")
 
 /** Caracteres que podem travar o indexador DLNA em nomes de pasta. */
 val PROBLEM_CHARS = Regex("""[()\[\]{}!@#$%^&+=]""")
@@ -111,7 +108,7 @@ data class MediaIndex(
         var looseActive = 0
         var looseInactive = 0
         for (f in files) {
-            if (f.area == Area.HEVC || !f.rel.startsWith(prefix)) continue
+            if (!f.rel.startsWith(prefix)) continue
             val rest = f.rel.substring(prefix.length)
             val slash = rest.indexOf('/')
             val active = f.area == Area.VIDEOS

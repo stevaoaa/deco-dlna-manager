@@ -26,8 +26,8 @@ class SmbFs(private val cfg: ServerConfig) : Closeable {
 
     data class Entry(val name: String, val isDir: Boolean, val size: Long, val mtime: Long)
 
-    class Reader internal constructor(private val f: SmbFile, override val size: Long) : ByteReader {
-        override fun read(offset: Long, length: Int): ByteArray {
+    class Reader internal constructor(private val f: SmbFile, val size: Long) {
+        fun read(offset: Long, length: Int): ByteArray {
             if (offset >= size || length <= 0) return ByteArray(0)
             val len = minOf(length.toLong(), size - offset).toInt()
             val buf = ByteArray(len)

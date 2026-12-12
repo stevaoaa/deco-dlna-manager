@@ -7,7 +7,7 @@ import org.junit.Test
 
 /**
  * Teste contra o Deco real. Só roda com DECO_IT=1.
- * Leitura apenas, exceto uma pasta temporária .deco-app-test na raiz (criada e apagada).
+ * Só leitura, exceto uma pasta temporária .deco-app-test na raiz (criada e apagada).
  */
 class DecoIntegrationTest {
 
@@ -23,23 +23,6 @@ class DecoIntegrationTest {
             for (area in Area.entries) {
                 val l = fs.listOrNull(area.root)
                 println("${area.root}/: ${l?.size ?: "não existe"} entradas")
-            }
-
-            // Lê cabeçalhos de até 6 vídeos e mede o tempo
-            val sample = ArrayList<String>()
-            fun find(p: String, depth: Int) {
-                if (sample.size >= 6 || depth > 4) return
-                for (e in fs.listOrNull(p).orEmpty()) {
-                    if (sample.size >= 6) return
-                    val c = "$p\\${e.name}"
-                    if (e.isDir) find(c, depth + 1) else if (extOf(e.name) in PROBE_EXTS) sample += c
-                }
-            }
-            find("Videos", 0)
-            for (p in sample) {
-                val s = System.currentTimeMillis()
-                val h = fs.withReader(p) { VideoProbe.isHevc(p, it) }
-                println("probe ${System.currentTimeMillis() - s} ms  hevc=$h  $p")
             }
 
             // Varredura completa só-leitura (sem prune), pra medir tempo
