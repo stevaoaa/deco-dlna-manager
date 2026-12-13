@@ -44,6 +44,9 @@ Depois de qualquer mudança, basta sair e entrar de novo no app de mídia da TV 
 - **Biblioteca:** séries e subpastas (qualquer profundidade) com status visível / parcial / oculto,
   contador `visíveis / limite`, busca e filtros. Tocar abre a pasta, a chave mostra/oculta e o
   ícone à esquerda seleciona várias.
+- **Arquivos soltos:** vídeos que ficam direto num nível (ex.: os episódios dentro de `S01/`) aparecem
+  juntos numa linha "(arquivos soltos)". Tocar nela lista cada arquivo com tamanho e status, para ver
+  exatamente o que a chave vai mostrar ou ocultar (sem acessar a rede: vem do índice em memória).
 - **Confirmação com impacto:** antes de mover, mostra como fica o contador; passar do limite exige confirmação extra.
 - **Execução item a item:** cada pasta aparece com ok ou com o motivo da falha (ex.: em uso no Deco); dá para parar no meio.
 - **Manutenção:** corrigir e desfazer nomes de pastas com caracteres que travam o DLNA (com prévia),
