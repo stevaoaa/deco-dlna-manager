@@ -131,6 +131,11 @@ data class MediaIndex(
         return items
     }
 
+    /** Vídeos soltos de um nível (as duas áreas), na mesma regra do level(): ocultos (".x") ficam de fora. */
+    fun looseFiles(path: String): List<VideoFile> =
+        files.filter { it.parent == path && !it.name.startsWith('.') }
+            .sortedBy { it.name.lowercase() }
+
     fun toJson(): String {
         val o = JSONObject()
         o.put("scannedAt", scannedAt)

@@ -110,13 +110,14 @@ fun LibraryScreen(
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(Filter.ALL) }
+    var showLoose by rememberSaveable { mutableStateOf(false) }
 
     // Busca e filtro valem só para o nível atual (e sobrevivem à rotação da tela).
     var filterPath by rememberSaveable { mutableStateOf(ui.pathString) }
     LaunchedEffect(ui.pathString) {
         if (filterPath != ui.pathString) {
             filterPath = ui.pathString
-            searching = false; query = ""; filter = Filter.ALL
+            searching = false; query = ""; filter = Filter.ALL; showLoose = false
         }
     }
 
@@ -170,6 +171,15 @@ fun LibraryScreen(
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { pad ->
+        if (showLoose) {
+            val loose = remember(ui.index, ui.path) { ui.index?.looseFiles(ui.pathString).orEmpty() }
+            if (loose.isEmpty()) showLoose = false
+            else LooseFilesSheet(
+                folder = ui.path.lastOrNull() ?: "Início",
+                files = loose,
+                onDismiss = { showLoose = false },
+            )
+        }
         Column(Modifier.fillMaxSize().padding(pad)) {
             if (ui.scanning) ScanBanner(ui, onStop = vm::stopScan)
             if (ui.preparing) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -215,7 +225,8 @@ fun LibraryScreen(
                             onOpen = {
                                 when {
                                     selecting -> vm.toggleSelect(item.name)
-                                    !item.isLoose -> vm.navigateInto(item.name)
+                                    item.isLoose -> showLoose = true
+                                    else -> vm.navigateInto(item.name)
                                 }
                             },
                             onSelect = { vm.toggleSelect(item.name) },
@@ -642,9 +653,7 @@ private fun ItemCard(
                     fontStyle = if (item.isLoose) FontStyle.Italic else null,
                     maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
-                if (!item.isLoose) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp), tint = cs.onSurfaceVariant)
-                }
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp), tint = cs.onSurfaceVariant)
             }
             Text(
                 subtitle,

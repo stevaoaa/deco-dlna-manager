@@ -39,6 +39,27 @@ class LogicTest {
     }
 
     @Test
+    fun looseFilesListsBothAreasOfOneLevel() {
+        val idx = MediaIndex(
+            files = listOf(
+                VideoFile(Area.VIDEOS, "Serie A/S01/e2.mkv", 2, 0),
+                VideoFile(Area.ARQUIVO, "Serie A/S01/E1.mkv", 1, 0),
+                VideoFile(Area.VIDEOS, "Serie A/S01/.oculto.mkv", 1, 0),
+                VideoFile(Area.VIDEOS, "Serie A/S01/extras/x.mkv", 1, 0),
+                VideoFile(Area.VIDEOS, "filme.mp4", 1, 0),
+            ),
+            dirs = emptySet(), scannedAt = 0,
+        )
+        val s01 = idx.looseFiles("Serie A/S01")
+        assertEquals(listOf("E1.mkv", "e2.mkv"), s01.map { it.name })
+        assertEquals(listOf(Area.ARQUIVO, Area.VIDEOS), s01.map { it.area })
+        // Bate com a contagem da linha "(arquivos soltos)" do nível.
+        val loose = idx.level("Serie A/S01").single { it.isLoose }
+        assertEquals(loose.total, s01.size)
+        assertEquals(listOf("filme.mp4"), idx.looseFiles("").map { it.name })
+    }
+
+    @Test
     fun pathConversionsMatchScriptFormat() {
         val share = smbPath(Area.ARQUIVO, "Serie/S01")
         assertEquals(".Arquivo\\Serie\\S01", share)
