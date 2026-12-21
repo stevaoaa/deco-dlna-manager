@@ -56,10 +56,10 @@ desktop: ## Roda o app desktop (debug)
 desktop-release: ## Roda o app desktop otimizado
 	cargo run -p deco-desktop --release
 
-desktop-dist: ## Compila o desktop para distribuir (LTO, ~13 min) e copia para dist/
-	cargo build -p deco-desktop --profile dist
+desktop-dist: ## Compila o desktop otimizado e copia para dist/
+	cargo build -p deco-desktop --release
 	@mkdir -p dist
-	cp target/dist/deco-dlna dist/
+	cp target/release/deco-dlna dist/
 	@ls -lh dist/deco-dlna
 
 prints-desktop: ## Prints do desktop sem janela, contra a demo (rode `make demo` antes; mexe na demo)

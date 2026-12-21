@@ -6,12 +6,7 @@ members = ["core", "desktop"]
 edition = "2024"
 license = "MIT"
 
-# Release sem símbolos de depuração (70 → 51 MB no desktop).
+# Release sem símbolos de depuração (desktop: 70 → 51 MB). LTO fat chegaria a 40 MB,
+# mas o build dobra (~13 min): não compensa por enquanto.
 [profile.release]
 strip = true
-
-# Binário para distribuir (`make desktop-dist`): LTO completo, 51 → 40 MB, mas o build leva ~13 min.
-[profile.dist]
-inherits = "release"
-lto = "fat"
-codegen-units = 1
