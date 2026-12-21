@@ -4,10 +4,10 @@ App Android (e desktop) para controlar o que aparece no servidor DLNA do roteado
 direto pelo celular ou pelo computador. No desktop dá também para enviar os downloads do PC para o HD.
 
 <p align="center">
-  <img src="docs/screenshots/01-biblioteca.png" width="24%" alt="Biblioteca com o contador de vídeos visíveis">
-  <img src="docs/screenshots/02-pasta.png" width="24%" alt="Dentro de uma pasta: filmes por gênero">
-  <img src="docs/screenshots/03-limite.png" width="24%" alt="Confirmação avisando que a mudança passa do limite">
-  <img src="docs/screenshots/04-execucao.png" width="24%" alt="Resultado da execução, item a item">
+  <img src="docs/screenshots/android/01-biblioteca.png" width="24%" alt="Biblioteca com o contador de vídeos visíveis">
+  <img src="docs/screenshots/android/02-pasta.png" width="24%" alt="Dentro de uma pasta: filmes por gênero">
+  <img src="docs/screenshots/android/03-limite.png" width="24%" alt="Confirmação avisando que a mudança passa do limite">
+  <img src="docs/screenshots/android/04-execucao.png" width="24%" alt="Resultado da execução, item a item">
 </p>
 
 ## Por que existe
@@ -58,10 +58,10 @@ O mapa de renomeações (`.deco-manager-renames.json`) usa o mesmo formato do sc
 então os dois podem ser usados alternadamente.
 
 <p align="center">
-  <img src="docs/screenshots/05-manutencao.png" width="24%" alt="Manutenção e estado das pastas no HD">
-  <img src="docs/screenshots/06-corrigir-nomes.png" width="24%" alt="Prévia da correção de nomes de pastas">
-  <img src="docs/screenshots/07-tema-claro.png" width="24%" alt="Biblioteca no tema claro com o lembrete de reabrir o app da TV">
-  <img src="docs/screenshots/08-configuracoes.png" width="24%" alt="Configurações no tema claro">
+  <img src="docs/screenshots/android/05-manutencao.png" width="24%" alt="Manutenção e estado das pastas no HD">
+  <img src="docs/screenshots/android/06-corrigir-nomes.png" width="24%" alt="Prévia da correção de nomes de pastas">
+  <img src="docs/screenshots/android/07-tema-claro.png" width="24%" alt="Biblioteca no tema claro com o lembrete de reabrir o app da TV">
+  <img src="docs/screenshots/android/08-configuracoes.png" width="24%" alt="Configurações no tema claro">
 </p>
 
 <sub>Prints feitos no emulador com uma biblioteca de demonstração (servidor Samba local), não com um HD real.</sub>

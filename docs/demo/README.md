@@ -1,6 +1,6 @@
 # Biblioteca de demonstração (para os prints)
 
-Os prints do README são feitos no emulador contra um servidor Samba local com uma biblioteca
+Os prints do app Android no README (`docs/screenshots/android/`) são feitos no emulador contra um servidor Samba local com uma biblioteca
 fictícia (animes, séries e filmes), nunca contra um HD real.
 
 ```sh
