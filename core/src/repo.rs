@@ -303,12 +303,7 @@ impl DecoRepo {
                 for e in entries {
                     let child = join_rel(rel, &e.name);
                     if !e.is_dir && is_indexed_video(&child) {
-                        files.push(VideoFile {
-                            area: a,
-                            rel: child,
-                            size: e.size,
-                            mtime: e.mtime,
-                        });
+                        files.push(VideoFile { area: a, rel: child, size: e.size, mtime: e.mtime });
                     }
                 }
             }
