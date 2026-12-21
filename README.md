@@ -83,11 +83,24 @@ python3 scripts/deco-manager.py
 | Pasta            | O que é                                                        |
 |------------------|----------------------------------------------------------------|
 | `android/`       | app Android (Kotlin + Jetpack Compose, projeto Gradle)         |
+| `core/`          | núcleo em Rust (`deco-core`): a mesma lógica, sem UI, para o app desktop |
 | `scripts/`       | script de PC original, em Python                               |
 | `system-design/` | protótipo da interface e gerador da paleta de cores            |
 | `docs/`          | prints e biblioteca de demonstração (Samba em Docker)          |
 
 O `.env` fica na raiz e vale para todos os projetos.
+
+### Núcleo em Rust (`core/`)
+
+Mesma lógica do app (índice, mostrar/ocultar, corrigir/desfazer nomes, reset), com o mesmo
+mapa de renomeações, sobre SMB ([smb-rs](https://github.com/afiffon/smb-rs)) ou uma pasta local.
+
+```sh
+cargo test -p deco-core     # testes numa pasta temporária
+```
+
+Os mesmos cenários rodam via SMB contra um Samba de teste vazio em Docker (instruções no topo de
+`core/tests/repo_smb.rs`).
 
 ## Build
 
