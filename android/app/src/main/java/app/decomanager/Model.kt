@@ -44,6 +44,9 @@ data class ServerConfig(
 
 fun extOf(name: String) = name.substringAfterLast('.', "").lowercase()
 fun isVideo(name: String) = extOf(name) in VIDEO_EXTS
+/** Vídeo que o DLNA do Deco enxerga: extensão de vídeo e nenhum trecho do caminho oculto
+ *  (o Deco ignora `.x.mkv`, `._x.mkv` do macOS e pastas `.x/`). Só esses entram no índice. */
+fun isIndexedVideo(rel: String) = isVideo(rel.substringAfterLast('/')) && rel.split('/').none { it.startsWith('.') }
 fun joinRel(a: String, b: String) = if (a.isEmpty()) b else "$a/$b"
 fun parentRel(r: String) = r.substringBeforeLast('/', "")
 fun baseName(r: String) = r.substringAfterLast('/').substringAfterLast('\\')

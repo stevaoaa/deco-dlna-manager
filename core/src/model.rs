@@ -72,6 +72,12 @@ pub fn is_hidden(name: &str) -> bool {
     name.starts_with('.')
 }
 
+/// Vídeo que o DLNA do Deco enxerga e que entra no índice: extensão de vídeo e nenhum
+/// trecho do caminho oculto (o Deco ignora `.x.mkv`, `._x.mkv` do macOS e pastas `.x/`).
+pub fn is_indexed_video(rel: &str) -> bool {
+    is_video(base_name(rel)) && !rel.split('/').any(is_hidden)
+}
+
 pub fn join_rel(a: &str, b: &str) -> String {
     if a.is_empty() { b.to_string() } else { format!("{a}/{b}") }
 }

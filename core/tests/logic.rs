@@ -17,6 +17,17 @@ fn clean_folder_name_matches_script() {
 }
 
 #[test]
+fn hidden_videos_are_not_indexed() {
+    assert!(is_indexed_video("Serie/S01/e1.mkv"));
+    assert!(is_indexed_video("filme.MP4"));
+    assert!(!is_indexed_video("Serie/S01/.e1.mkv"));
+    assert!(!is_indexed_video("Serie/S01/._e1.mkv")); // AppleDouble do macOS
+    assert!(!is_indexed_video("Serie/.extras/bonus.mkv"));
+    assert!(!is_indexed_video(".oculta/x.mkv"));
+    assert!(!is_indexed_video("Serie/S01/legenda.srt"));
+}
+
+#[test]
 fn level_merges_active_and_archive() {
     let idx = MediaIndex {
         files: vec![

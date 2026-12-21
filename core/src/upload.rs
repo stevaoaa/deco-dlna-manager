@@ -8,7 +8,7 @@
 
 use crate::fs::{Fs, FsError, FsResult};
 use crate::model::{
-    Area, clean_folder_name, has_problem_chars, is_hidden, is_video, join_rel, parent_share, smb_path,
+    Area, clean_folder_name, has_problem_chars, is_hidden, is_indexed_video, join_rel, parent_share, smb_path,
 };
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -95,7 +95,7 @@ pub fn plan(src: &Path, area: Area, dest_rel: &str, fix_names: bool) -> io::Resu
         p.files.push(UploadFile { src: src.to_path_buf(), rel: p.rel.clone(), size: meta.len() });
     }
     p.total = p.files.iter().map(|f| f.size).sum();
-    p.videos = p.files.iter().filter(|f| is_video(&f.rel)).count();
+    p.videos = p.files.iter().filter(|f| is_indexed_video(&f.rel)).count();
     Ok(p)
 }
 

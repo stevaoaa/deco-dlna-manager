@@ -130,7 +130,7 @@ fn walk(
             } else {
                 has_content = true;
             }
-            if is_video(&e.name) {
+            if is_indexed_video(&child) {
                 files.push(VideoFile { area, rel: child, size: e.size, mtime: e.mtime });
             }
         }
@@ -301,10 +301,11 @@ impl DecoRepo {
             for a in Area::ALL {
                 let Some(entries) = ls(fs, &smb_path(a, rel))? else { continue };
                 for e in entries {
-                    if !e.is_dir && is_video(&e.name) {
+                    let child = join_rel(rel, &e.name);
+                    if !e.is_dir && is_indexed_video(&child) {
                         files.push(VideoFile {
                             area: a,
-                            rel: join_rel(rel, &e.name),
+                            rel: child,
                             size: e.size,
                             mtime: e.mtime,
                         });

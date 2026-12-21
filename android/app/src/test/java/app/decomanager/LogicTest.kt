@@ -15,6 +15,17 @@ class LogicTest {
     }
 
     @Test
+    fun hiddenVideosAreNotIndexed() {
+        assertEquals(true, isIndexedVideo("Serie/S01/e1.mkv"))
+        assertEquals(true, isIndexedVideo("filme.MP4"))
+        assertEquals(false, isIndexedVideo("Serie/S01/.e1.mkv"))
+        assertEquals(false, isIndexedVideo("Serie/S01/._e1.mkv"))   // AppleDouble do macOS
+        assertEquals(false, isIndexedVideo("Serie/.extras/bonus.mkv"))
+        assertEquals(false, isIndexedVideo(".oculta/x.mkv"))
+        assertEquals(false, isIndexedVideo("Serie/S01/legenda.srt"))
+    }
+
+    @Test
     fun levelMergesActiveAndArchive() {
         val idx = MediaIndex(
             files = listOf(

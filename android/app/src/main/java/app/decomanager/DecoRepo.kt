@@ -96,7 +96,7 @@ class DecoRepo(private val fs: SmbFs, private val cfg: ServerConfig, private val
                 if (walk(area, childRel, files, dirs, prune, cancelled, onDir)) hasContent = true
             } else {
                 if (e.name.startsWith('.')) hidden += e.name else hasContent = true
-                if (isVideo(e.name)) files += VideoFile(area, childRel, e.size, e.mtime)
+                if (isIndexedVideo(childRel)) files += VideoFile(area, childRel, e.size, e.mtime)
             }
         }
         if (prune && rel.isNotEmpty() && !hasContent && !cancelled()) {
@@ -139,7 +139,7 @@ class DecoRepo(private val fs: SmbFs, private val cfg: ServerConfig, private val
         files.removeAll { it.area in areas && it.parent == rel }
         for (a in areas) {
             val entries = fs.listOrNull(smbPath(a, rel)) ?: continue
-            for (e in entries) if (!e.isDir && isVideo(e.name)) {
+            for (e in entries) if (!e.isDir && isIndexedVideo(joinRel(rel, e.name))) {
                 files += VideoFile(a, joinRel(rel, e.name), e.size, e.mtime)
             }
         }

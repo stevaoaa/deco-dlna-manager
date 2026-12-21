@@ -22,6 +22,7 @@ pub fn build_library(fs: &dyn Fs) {
         r"Videos\Serie Ativa\S01\e1.mkv",
         r"Videos\Serie Ativa\S01\e2.mkv",
         r"Videos\Serie Ativa\S01\.oculto.mkv",
+        r"Videos\Serie Ativa\.extras\bonus.mkv",
         r"Videos\Serie Ativa\S01\legenda.srt",
         r"Videos\solto.mp4",
         r".Arquivo\zz-teste\S01\ep1.mkv",
@@ -72,7 +73,10 @@ pub fn scan_prunes_and_indexes(make: Factory) {
     let r = repo(make);
     let fs = make();
     let idx = r.index().unwrap();
-    assert_eq!(idx.count(Area::Videos), 5); // filme, e1, e2, .oculto, solto
+    // filme, e1, e2, solto: o Deco não vê .oculto.mkv nem o que está em .extras/
+    assert_eq!(idx.count(Area::Videos), 4);
+    assert_eq!(item(&r, "", "Serie Ativa").total(), 2);
+    assert!(fs.exists(r"Videos\Serie Ativa\.extras\bonus.mkv").unwrap(), "pasta oculta com vídeo fica");
     assert_eq!(idx.count(Area::Arquivo), 5);
     assert!(!fs.exists(r".Arquivo\vazia").unwrap(), "pasta só com oculto devia sumir");
     assert!(!fs.exists(r".Arquivo\vazia2").unwrap(), "pasta vazia aninhada devia sumir");
@@ -126,8 +130,8 @@ pub fn move_loose_files(make: Factory) {
     assert!(fs.exists(r".Arquivo\Serie Ativa\S01\e1.mkv").unwrap());
     assert!(fs.exists(r"Videos\Serie Ativa\S01\legenda.srt").unwrap(), "só vídeos se movem");
     let s = item(&r, "", "Serie Ativa");
-    // O .oculto.mkv que ficou em Videos/ ainda conta na série (igual ao app Android).
-    assert_eq!((s.active, s.inactive), (1, 2));
+    // O .oculto.mkv que ficou em Videos/ não conta: a série inteira está oculta.
+    assert_eq!((s.active, s.inactive), (0, 2));
     assert_matches_fresh_scan(&r, make);
 
     // Soltos da raiz: Videos/solto.mp4 → .Arquivo/solto.mp4
@@ -223,7 +227,7 @@ pub fn reset_everything(make: Factory) {
     }
     let idx = r.full_scan(&|| false, &mut |_| {}).unwrap();
     assert_eq!(idx.count(Area::Arquivo), 0);
-    assert_eq!(idx.count(Area::Videos), 10);
+    assert_eq!(idx.count(Area::Videos), 9); // os 4 de Videos/ + os 5 de .Arquivo/
     assert!(fs.exists(r"Videos\raiz-solta.mkv").unwrap());
     assert!(fs.exists(r"Videos\zz-teste\S02\ep3.mkv").unwrap());
     assert!(!fs.exists(r".Arquivo\zz-teste").unwrap());
