@@ -1,7 +1,7 @@
-# Deco DLNA Manager (Android)
+# Deco DLNA Manager
 
-App Android para controlar o que aparece no servidor DLNA do roteador **TP-Link Deco**,
-direto pelo celular.
+App Android (e desktop) para controlar o que aparece no servidor DLNA do roteador **TP-Link Deco**,
+direto pelo celular ou pelo computador. No desktop dá também para enviar os downloads do PC para o HD.
 
 <p align="center">
   <img src="docs/screenshots/01-biblioteca.png" width="24%" alt="Biblioteca com o contador de vídeos visíveis">
@@ -84,6 +84,7 @@ python3 scripts/deco-manager.py
 |------------------|----------------------------------------------------------------|
 | `android/`       | app Android (Kotlin + Jetpack Compose, projeto Gradle)         |
 | `core/`          | núcleo em Rust (`deco-core`): a mesma lógica, sem UI, para o app desktop |
+| `desktop/`       | app desktop em Rust + [GPUI](https://www.gpui.rs) (Linux, Windows e macOS) |
 | `scripts/`       | script de PC original, em Python                               |
 | `system-design/` | protótipo da interface e gerador da paleta de cores            |
 | `docs/`          | prints e biblioteca de demonstração (Samba em Docker)          |
@@ -101,6 +102,33 @@ cargo test -p deco-core     # testes numa pasta temporária
 
 Os mesmos cenários rodam via SMB contra um Samba de teste vazio em Docker (instruções no topo de
 `core/tests/repo_smb.rs`).
+
+### App desktop (`desktop/`)
+
+As mesmas funções do app Android (biblioteca, mostrar/ocultar, limite, manutenção, tema claro/escuro)
+e mais a página **Enviar**: arraste séries e filmes do PC (ou escolha no seletor de arquivos), escolha a
+pasta e se ficam visíveis ou ocultos, e acompanhe a fila com progresso, velocidade e tempo restante.
+
+<p align="center">
+  <img src="docs/screenshots/desktop/01-biblioteca.png" width="49%" alt="App desktop: biblioteca com o contador de visíveis">
+  <img src="docs/screenshots/desktop/03-enviar-fila.png" width="49%" alt="App desktop: fila de envio para o HD">
+</p>
+
+- Cada arquivo é gravado como `.parcial` e renomeado no fim: a TV nunca vê vídeo pela metade.
+- Se o envio parar (pausa, queda do Wi-Fi, app fechado), ele continua de onde parou. A fila fica salva.
+- Nomes de pastas com `( ) [ ] ! …` são corrigidos no envio, e a fila mostra o impacto no limite do DLNA.
+- O envio usa uma conexão própria: dá para continuar mexendo na biblioteca enquanto ele roda.
+
+```sh
+cargo run -p deco-desktop --release     # lê DECO_HOST/DECO_SHARE do .env como padrão
+```
+
+A configuração fica na pasta de configuração do sistema (`~/.config/deco-dlna-manager` no Linux) e a
+senha do SMB, se houver, no chaveiro do sistema. No Linux o GPUI precisa de Vulkan e das bibliotecas
+de Wayland/X11 (`libxkbcommon`, `libwayland`, `libxcb`).
+
+Os prints são gerados sem abrir janela, contra a biblioteca de demonstração
+(veja `docs/demo/README.md`).
 
 ## Build
 
@@ -147,4 +175,6 @@ cd system-design/paleta && npm install && npm run gerar
 
 ## Stack
 
-Kotlin, Jetpack Compose (Material 3), [smbj](https://github.com/hierynomus/smbj).
+Android: Kotlin, Jetpack Compose (Material 3), [smbj](https://github.com/hierynomus/smbj).
+Desktop: Rust, [GPUI](https://www.gpui.rs), [gpui-component](https://github.com/longbridge/gpui-component),
+[smb-rs](https://github.com/afiffon/smb-rs).
