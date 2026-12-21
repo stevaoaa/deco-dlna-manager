@@ -75,9 +75,24 @@ fn main() {
     let tmp = std::env::temp_dir().join(format!("deco-prints-{}", std::process::id()));
     let cfg_dir = tmp.join("config");
     std::fs::create_dir_all(&cfg_dir).unwrap();
+
+    // Downloads falsos (arquivos esparsos): uma série nova, um filme e uma série que já está no HD.
+    let dl = tmp.join("Downloads");
+    let serie = dl.join("Nova Série (2025) [1080p]");
+    std::fs::create_dir_all(serie.join("Temporada 01")).unwrap();
+    for i in 1..=4 {
+        sparse(&serie.join("Temporada 01").join(format!("Ep {i:02}.mkv")), 24 << 20);
+    }
+    std::fs::write(serie.join("Temporada 01").join("Ep 01.srt"), "1\n00:00:01,000 --> 00:00:02,000\nOi\n")
+        .unwrap();
+    sparse(&dl.join("Curta Metragem.mp4"), 40 << 20);
+    std::fs::create_dir_all(dl.join("Breaking Bad")).unwrap();
+    sparse(&dl.join("Breaking Bad").join("S05E16.mkv"), 30 << 20);
+    std::fs::create_dir_all(dl.join("Sem vídeos")).unwrap();
+    std::fs::write(dl.join("Sem vídeos").join("leia-me.txt"), "x").unwrap();
     std::fs::write(
         cfg_dir.join("config.json"),
-        serde_json::json!({ "host": host, "share": share, "user": "", "max_videos": 5600, "theme": "Dark" })
+        serde_json::json!({ "host": host, "share": share, "user": "", "max_videos": 5600, "theme": "Dark", "watch_dir": dl })
             .to_string(),
     )
     .unwrap();
@@ -166,17 +181,6 @@ fn main() {
     s.act(|v, _, cx| v.set_page(Page::Settings, cx));
     s.save("11-configuracoes");
 
-    // Envio: uma pasta de downloads falsa (arquivos esparsos) vai para o HD de verdade.
-    let dl = tmp.join("Downloads");
-    let serie = dl.join("Nova Série (2025) [1080p]");
-    std::fs::create_dir_all(serie.join("Temporada 01")).unwrap();
-    for i in 1..=4 {
-        sparse(&serie.join("Temporada 01").join(format!("Ep {i:02}.mkv")), 24 << 20);
-    }
-    std::fs::write(serie.join("Temporada 01").join("Ep 01.srt"), "1\n00:00:01,000 --> 00:00:02,000\nOi\n")
-        .unwrap();
-    sparse(&dl.join("Curta Metragem.mp4"), 40 << 20);
-    let paths = vec![serie, dl.join("Curta Metragem.mp4")];
     s.act(|v, w, cx| {
         v.set_theme(ThemePref::Dark, w, cx);
         v.navigate_to(0, w, cx);
@@ -184,11 +188,10 @@ fn main() {
         v.toggle_dest_browser(cx);
     });
     s.save("12-enviar-destino");
-    s.act(move |v, _, cx| {
-        v.toggle_dest_browser(cx);
-        v.add_uploads(paths, cx);
-    });
-    s.save("13-enviar-fila");
+    s.act(|v, _, cx| v.toggle_dest_browser(cx));
+    s.save("13-enviar-downloads");
+    s.act(|v, _, cx| v.add_new_from_pc(cx));
+    s.save("14-enviar-fila");
     s.act(|v, _, cx| v.start_uploads(cx));
     for _ in 0..600 {
         if !s.read(|v, _| v.up.running) {
@@ -200,7 +203,7 @@ fn main() {
     let states =
         s.read(|v, _| v.up.items.iter().map(|i| format!("{}: {:?}", i.name, i.state)).collect::<Vec<_>>());
     println!("envio: {states:?}");
-    s.save("14-envio-concluido");
+    s.save("15-envio-concluido");
 
     let _ = std::fs::remove_dir_all(&tmp);
 }

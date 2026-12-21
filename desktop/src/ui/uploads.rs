@@ -69,6 +69,7 @@ impl AppView {
                     .child(muted(pal, "Mande séries e filmes baixados no PC direto para o HD do Deco.")),
             )
             .child(self.render_destination(pal, cx))
+            .child(self.render_pc_folder(pal, cx))
             .child(self.render_drop_zone(pal, cx))
             .child(self.render_queue(pal, cx))
             .child(muted(
@@ -211,6 +212,159 @@ impl AppView {
                     .label("Corrigir nomes de pastas com ( ) [ ] ! … (como em Manutenção)")
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_fix_names(cx))),
             )
+    }
+
+    fn render_pc_folder(&self, pal: &Pal, cx: &mut Context<Self>) -> impl IntoElement {
+        let up = &self.up;
+        let dir = self.settings.watch_dir();
+        let dir_label = dir.as_ref().map_or_else(
+            || "nenhuma pasta escolhida".to_string(),
+            |d| match dirs::home_dir().and_then(|h| d.strip_prefix(h).ok().map(|r| r.display().to_string())) {
+                Some(r) if r.is_empty() => "~".into(),
+                Some(r) => format!("~/{r}"),
+                None => d.display().to_string(),
+            },
+        );
+        let names = self.hd_names();
+        let have_index = self.index.is_some();
+        let rows: Vec<_> = up
+            .pc
+            .iter()
+            .map(|it| (it, have_index && Self::pc_on_hd(&names, it), self.pc_in_queue(it)))
+            .collect();
+        let on_hd = rows.iter().filter(|r| r.1).count();
+        let new: Vec<_> = rows.iter().filter(|r| !r.1 && !r.2).collect();
+        let shown: Vec<_> = rows.iter().filter(|r| up.pc_show_all || !r.1).enumerate().collect();
+
+        let mut list = v_flex().rounded_lg().border_1().border_color(pal.outline_variant).overflow_hidden();
+        for (n, (it, is_on_hd, queued)) in shown.iter().map(|(n, r)| (*n, *r)) {
+            let path = it.path.clone();
+            let mut details = Vec::new();
+            if it.is_dir {
+                details.push(format!("{} vídeo(s)", fmt_count(it.videos)));
+            }
+            details.push(fmt_bytes(it.size));
+            if it.hd_name != it.name {
+                details.push(format!("vai como \"{}\"", it.hd_name));
+            }
+            list = list.child(
+                h_flex()
+                    .gap_3()
+                    .px_4()
+                    .py_2()
+                    .when(n > 0, |d| d.border_t_1().border_color(pal.outline_variant))
+                    .child(
+                        Icon::new(if it.is_dir { IconName::Folder } else { IconName::File })
+                            .text_color(pal.on_surface_variant),
+                    )
+                    .child(
+                        v_flex().flex_1().min_w_0().child(div().truncate().child(it.name.clone())).child(
+                            div().text_xs().text_color(pal.on_surface_variant).child(details.join(" · ")),
+                        ),
+                    )
+                    .when(*is_on_hd, |d| {
+                        d.child(pill(pal.visivel_container, pal.on_visivel_container, "Já no HD"))
+                    })
+                    .when(*queued, |d| {
+                        d.child(pill(pal.primary_container, pal.on_primary_container, "Na fila"))
+                    })
+                    .when(!*queued, |d| {
+                        d.child(
+                            Button::new(("pc-add", n))
+                                .icon(IconName::Plus)
+                                .label("Pôr na fila")
+                                .ghost()
+                                .small()
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.add_uploads(vec![path.clone()], cx)
+                                })),
+                        )
+                    }),
+            );
+        }
+
+        card(pal)
+            .gap_3()
+            .child(
+                h_flex()
+                    .gap_3()
+                    .items_center()
+                    .child(section_title(pal, "Downloads no PC"))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .text_sm()
+                            .text_color(pal.on_surface_variant)
+                            .child(dir_label),
+                    )
+                    .child(
+                        Button::new("pc-refresh")
+                            .icon(IconName::RefreshCw)
+                            .ghost()
+                            .small()
+                            .loading(up.pc_scanning)
+                            .tooltip("Ler a pasta de novo")
+                            .on_click(cx.listener(|this, _, _, cx| this.scan_pc_folder(cx))),
+                    )
+                    .child(
+                        Button::new("pc-pick")
+                            .icon(IconName::FolderOpen)
+                            .label("Trocar…")
+                            .ghost()
+                            .small()
+                            .on_click(cx.listener(|this, _, _, cx| this.pick_pc_folder(cx))),
+                    )
+                    .when(self.settings.watch_dir.is_some(), |d| {
+                        d.child(
+                            Button::new("pc-default")
+                                .label("Usar Vídeos")
+                                .ghost()
+                                .small()
+                                .tooltip("Voltar para a pasta Vídeos do sistema")
+                                .on_click(cx.listener(|this, _, _, cx| this.set_pc_folder(None, cx))),
+                        )
+                    }),
+            )
+            .children(up.pc_error.clone().map(|e| div().text_sm().text_color(pal.error).child(e)))
+            .when(up.pc_error.is_none() && !up.pc_scanning && up.pc.is_empty(), |d| {
+                d.child(muted(pal, "Nenhuma pasta com vídeos nem vídeo solto aqui."))
+            })
+            .when(!up.pc.is_empty(), |d| {
+                let summary = if new.is_empty() {
+                    "Nada novo: tudo o que está aqui já está no HD ou na fila.".to_string()
+                } else {
+                    format!("{} item(ns) ainda não estão no HD.", new.len())
+                };
+                d.child(
+                    h_flex()
+                        .gap_3()
+                        .items_center()
+                        .child(muted(pal, summary).flex_1())
+                        .when(on_hd > 0, |d| {
+                            d.child(
+                                Checkbox::new("pc-all")
+                                    .checked(up.pc_show_all)
+                                    .label(format!("Mostrar os que já estão no HD ({on_hd})"))
+                                    .on_click(cx.listener(|this, _, _, cx| this.toggle_pc_show_all(cx))),
+                            )
+                        })
+                        .when(new.len() > 1, |d| {
+                            d.child(
+                                Button::new("pc-add-all")
+                                    .icon(IconName::Plus)
+                                    .label(format!("Pôr todos na fila ({})", new.len()))
+                                    .outline()
+                                    .small()
+                                    .on_click(cx.listener(|this, _, _, cx| this.add_new_from_pc(cx))),
+                            )
+                        }),
+                )
+                .when(!shown.is_empty(), |d| {
+                    d.child(div().id("pc-list").max_h(px(280.)).overflow_y_scroll().child(list))
+                })
+            })
     }
 
     fn render_drop_zone(&self, pal: &Pal, cx: &mut Context<Self>) -> impl IntoElement {

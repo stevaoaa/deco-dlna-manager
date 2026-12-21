@@ -110,10 +110,13 @@ e mais a página **Enviar**: arraste séries e filmes do PC (ou escolha no selet
 pasta e se ficam visíveis ou ocultos, e acompanhe a fila com progresso, velocidade e tempo restante.
 
 <p align="center">
-  <img src="docs/screenshots/desktop/01-biblioteca.png" width="49%" alt="App desktop: biblioteca com o contador de visíveis">
-  <img src="docs/screenshots/desktop/03-enviar-fila.png" width="49%" alt="App desktop: fila de envio para o HD">
+  <img src="docs/screenshots/desktop/01-biblioteca.png" width="32%" alt="App desktop: biblioteca com o contador de visíveis">
+  <img src="docs/screenshots/desktop/06-downloads-no-pc.png" width="32%" alt="App desktop: o que está na pasta de downloads e ainda não está no HD">
+  <img src="docs/screenshots/desktop/03-enviar-fila.png" width="32%" alt="App desktop: fila de envio para o HD">
 </p>
 
+- A página mostra o que está na pasta de downloads do PC (por padrão, a pasta **Vídeos** do sistema) e
+  ainda não está no HD, para pôr na fila com um clique.
 - Cada arquivo é gravado como `.parcial` e renomeado no fim: a TV nunca vê vídeo pela metade.
 - Se o envio parar (pausa, queda do Wi-Fi, app fechado), ele continua de onde parou. A fila fica salva.
 - Nomes de pastas com `( ) [ ] ! …` são corrigidos no envio, e a fila mostra o impacto no limite do DLNA.

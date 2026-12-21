@@ -407,6 +407,9 @@ impl AppView {
 
     pub fn set_page(&mut self, page: Page, cx: &mut Context<Self>) {
         self.page = page;
+        if page == Page::Uploads {
+            self.scan_pc_folder(cx);
+        }
         cx.notify();
     }
 

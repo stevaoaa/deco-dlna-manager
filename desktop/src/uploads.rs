@@ -80,6 +80,62 @@ impl UpItem {
     }
 }
 
+/// Uma série ou filme na pasta de downloads do PC.
+#[derive(Debug, Clone)]
+pub struct PcItem {
+    pub path: PathBuf,
+    pub name: String,
+    pub is_dir: bool,
+    /// Nome que terá no HD (com a correção de nomes, se ligada).
+    pub hd_name: String,
+    pub size: u64,
+    pub videos: usize,
+    /// Última modificação, para listar os mais novos primeiro.
+    pub mtime: std::time::SystemTime,
+}
+
+/// Lê a pasta de downloads: pastas com vídeos e vídeos soltos, os mais novos primeiro.
+fn scan_pc(dir: &std::path::Path, fix: bool) -> std::io::Result<Vec<PcItem>> {
+    let mut out = Vec::new();
+    for e in std::fs::read_dir(dir)? {
+        let e = e?;
+        let name = e.file_name().to_string_lossy().into_owned();
+        let path = e.path();
+        if is_hidden(&name) {
+            continue;
+        }
+        let Ok(meta) = std::fs::metadata(&path) else { continue };
+        let mtime = meta.modified().unwrap_or(std::time::UNIX_EPOCH);
+        if meta.is_dir() {
+            let Ok(p) = upload::plan(&path, Area::Videos, "", fix) else { continue };
+            if p.videos > 0 {
+                let hd_name = p.rel.clone();
+                out.push(PcItem {
+                    path,
+                    name,
+                    is_dir: true,
+                    hd_name,
+                    size: p.total,
+                    videos: p.videos,
+                    mtime,
+                });
+            }
+        } else if is_indexed_video(&name) {
+            out.push(PcItem {
+                path,
+                hd_name: name.clone(),
+                name,
+                is_dir: false,
+                size: meta.len(),
+                videos: 1,
+                mtime,
+            });
+        }
+    }
+    out.sort_by_key(|i| std::cmp::Reverse(i.mtime));
+    Ok(out)
+}
+
 /// O que fica salvo da fila entre sessões.
 #[derive(Serialize, Deserialize)]
 struct Saved {
@@ -107,6 +163,12 @@ pub struct UploadQueue {
     pub over_limit_ack: bool,
     /// Bytes por segundo, média dos últimos segundos.
     pub speed: Option<f64>,
+    /// Conteúdo da pasta de downloads do PC.
+    pub pc: Vec<PcItem>,
+    pub pc_scanning: bool,
+    pub pc_error: Option<String>,
+    /// Mostrar também o que já está no HD.
+    pub pc_show_all: bool,
     stop: Arc<AtomicBool>,
     /// Bytes no HD do arquivo em andamento.
     cur: Arc<AtomicU64>,
@@ -128,6 +190,10 @@ impl Default for UploadQueue {
             browsing: false,
             over_limit_ack: false,
             speed: None,
+            pc: Vec::new(),
+            pc_scanning: false,
+            pc_error: None,
+            pc_show_all: false,
             stop: Arc::new(AtomicBool::new(false)),
             cur: Arc::new(AtomicU64::new(0)),
             moved: Arc::new(AtomicU64::new(0)),
@@ -570,6 +636,104 @@ impl AppView {
         self.up.save();
     }
 
+    // ── Pasta de downloads do PC ─────────────────────────────────
+
+    /// Relê a pasta de downloads (em segundo plano).
+    pub fn scan_pc_folder(&mut self, cx: &mut Context<Self>) {
+        if self.up.pc_scanning {
+            return;
+        }
+        let Some(dir) = self.settings.watch_dir() else {
+            self.up.pc_error = Some("Escolha a pasta de downloads do PC.".into());
+            cx.notify();
+            return;
+        };
+        self.up.pc_scanning = true;
+        let fix = self.up.fix_names;
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            let res = cx.background_executor().spawn(async move { scan_pc(&dir, fix) }).await;
+            let _ = this.update(cx, |this, cx| {
+                this.up.pc_scanning = false;
+                match res {
+                    Ok(items) => {
+                        this.up.pc = items;
+                        this.up.pc_error = None;
+                    }
+                    Err(e) => {
+                        this.up.pc.clear();
+                        this.up.pc_error = Some(format!("Não consegui ler a pasta: {e}"));
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    pub fn pick_pc_folder(&mut self, cx: &mut Context<Self>) {
+        let rx = cx.prompt_for_paths(PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: Some("Pasta de downloads".into()),
+        });
+        cx.spawn(async move |this, cx| {
+            if let Ok(Ok(Some(mut paths))) = rx.await
+                && let Some(dir) = paths.pop()
+            {
+                let _ = this.update(cx, |this, cx| this.set_pc_folder(Some(dir), cx));
+            }
+        })
+        .detach();
+    }
+
+    /// `None` volta para a pasta Vídeos do sistema.
+    pub fn set_pc_folder(&mut self, dir: Option<PathBuf>, cx: &mut Context<Self>) {
+        self.settings.watch_dir = dir;
+        self.settings.save();
+        self.up.pc.clear();
+        self.scan_pc_folder(cx);
+    }
+
+    pub fn toggle_pc_show_all(&mut self, cx: &mut Context<Self>) {
+        self.up.pc_show_all = !self.up.pc_show_all;
+        cx.notify();
+    }
+
+    /// Nomes (em minúsculas) de pastas e vídeos que já existem no HD, em qualquer nível e área.
+    pub fn hd_names(&self) -> std::collections::HashSet<String> {
+        let Some(idx) = &self.index else { return Default::default() };
+        idx.dirs
+            .iter()
+            .map(|d| base_name(&d.rel).to_lowercase())
+            .chain(idx.files.iter().map(|f| f.name().to_lowercase()))
+            .collect()
+    }
+
+    pub fn pc_on_hd(names: &std::collections::HashSet<String>, it: &PcItem) -> bool {
+        names.contains(&it.hd_name.to_lowercase()) || names.contains(&it.name.to_lowercase())
+    }
+
+    pub fn pc_in_queue(&self, it: &PcItem) -> bool {
+        self.up.open_items().any(|q| q.src == it.path)
+    }
+
+    /// Põe na fila os itens que ainda não estão no HD nem na fila.
+    pub fn add_new_from_pc(&mut self, cx: &mut Context<Self>) {
+        let names = self.hd_names();
+        let paths: Vec<PathBuf> = self
+            .up
+            .pc
+            .iter()
+            .filter(|it| !Self::pc_on_hd(&names, it) && !self.pc_in_queue(it))
+            .map(|it| it.path.clone())
+            .collect();
+        if !paths.is_empty() {
+            self.add_uploads(paths, cx);
+        }
+    }
+
     // ── Destino ──────────────────────────────────────────────────
 
     pub fn up_navigate_into(&mut self, item: &LevelItem, cx: &mut Context<Self>) {
@@ -601,6 +765,7 @@ impl AppView {
 
     pub fn toggle_fix_names(&mut self, cx: &mut Context<Self>) {
         self.up.fix_names = !self.up.fix_names;
+        self.scan_pc_folder(cx);
         cx.notify();
     }
 
@@ -625,7 +790,6 @@ impl AppView {
                 self.up.dest_area = if active == 0 { Area::Arquivo } else { Area::Videos };
             }
         }
-        self.page = Page::Uploads;
-        cx.notify();
+        self.set_page(Page::Uploads, cx);
     }
 }

@@ -21,6 +21,7 @@ struct Saved {
     max_videos: Option<usize>,
     theme: ThemePref,
     pending_restart: bool,
+    watch_dir: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone)]
@@ -34,6 +35,8 @@ pub struct Settings {
     pub theme: ThemePref,
     /// Lembrete "saia e entre de novo no app de mídia da TV" (persiste até dispensar).
     pub pending_restart: bool,
+    /// Pasta do PC de onde vêm os downloads (`None` = a pasta Vídeos do sistema).
+    pub watch_dir: Option<PathBuf>,
     /// Se a senha não pôde ser lida/gravada no chaveiro.
     pub keyring_error: Option<String>,
 }
@@ -102,8 +105,14 @@ impl Settings {
             max_videos: saved.max_videos.unwrap_or_else(default_max),
             theme: saved.theme,
             pending_restart: saved.pending_restart,
+            watch_dir: saved.watch_dir,
             keyring_error,
         }
+    }
+
+    /// Pasta de downloads olhada pela página Enviar: a escolhida ou a pasta Vídeos do sistema.
+    pub fn watch_dir(&self) -> Option<PathBuf> {
+        self.watch_dir.clone().or_else(dirs::video_dir)
     }
 
     /// Grava o `config.json` (sem senha).
@@ -115,6 +124,7 @@ impl Settings {
             max_videos: Some(self.max_videos),
             theme: self.theme,
             pending_restart: self.pending_restart,
+            watch_dir: self.watch_dir.clone(),
         };
         let _ = std::fs::create_dir_all(config_dir());
         let _ = std::fs::write(config_file(), serde_json::to_string_pretty(&saved).unwrap());
