@@ -212,6 +212,14 @@ impl AppView {
                     .label("Corrigir nomes de pastas com ( ) [ ] ! … (como em Manutenção)")
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_fix_names(cx))),
             )
+            .child(
+                Checkbox::new("auto-dest")
+                    .checked(up.auto_dest)
+                    .label(
+                        "Usar a pasta do HD com nome parecido (ex.: episódio novo vai para a pasta da série)",
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_auto_dest(cx))),
+            )
     }
 
     fn render_pc_folder(&self, pal: &Pal, cx: &mut Context<Self>) -> impl IntoElement {
@@ -232,9 +240,9 @@ impl AppView {
             .iter()
             .map(|it| (it, have_index && Self::pc_on_hd(&names, it), self.pc_in_queue(it)))
             .collect();
-        let on_hd = rows.iter().filter(|r| r.1).count();
         let new: Vec<_> = rows.iter().filter(|r| !r.1 && !r.2).collect();
-        let shown: Vec<_> = rows.iter().filter(|r| up.pc_show_all || !r.1).enumerate().collect();
+        let shown: Vec<_> = rows.iter().filter(|r| up.pc_show_all || (!r.1 && !r.2)).enumerate().collect();
+        let hidden_rows = rows.len() - rows.iter().filter(|r| !r.1 && !r.2).count();
 
         let mut list = v_flex().rounded_lg().border_1().border_color(pal.outline_variant).overflow_hidden();
         for (n, (it, is_on_hd, queued)) in shown.iter().map(|(n, r)| (*n, *r)) {
@@ -246,6 +254,12 @@ impl AppView {
             details.push(fmt_bytes(it.size));
             if it.hd_name != it.name {
                 details.push(format!("vai como \"{}\"", it.hd_name));
+            }
+            if !*is_on_hd && !*queued {
+                let (area, dest, suggested) = self.dest_for(&it.path);
+                if suggested.is_some() {
+                    details.push(format!("→ {}/{} (nome parecido)", area.root(), dest));
+                }
             }
             list = list.child(
                 h_flex()
@@ -342,11 +356,13 @@ impl AppView {
                         .gap_3()
                         .items_center()
                         .child(muted(pal, summary).flex_1())
-                        .when(on_hd > 0, |d| {
+                        .when(hidden_rows > 0, |d| {
                             d.child(
                                 Checkbox::new("pc-all")
                                     .checked(up.pc_show_all)
-                                    .label(format!("Mostrar os que já estão no HD ({on_hd})"))
+                                    .label(format!(
+                                        "Mostrar os que já estão no HD ou na fila ({hidden_rows})"
+                                    ))
                                     .on_click(cx.listener(|this, _, _, cx| this.toggle_pc_show_all(cx))),
                             )
                         })
@@ -382,7 +398,14 @@ impl AppView {
             .bg(pal.surface_lowest)
             .child(Icon::new(Lucide::CloudUpload).large().text_color(pal.primary))
             .child(div().font_weight(FontWeight::SEMIBOLD).child("Arraste arquivos ou pastas do PC para cá"))
-            .child(muted(pal, format!("Vão para {dest}")))
+            .child(muted(
+                pal,
+                if self.up.auto_dest {
+                    format!("Vão para a pasta com nome parecido no HD ou, se não houver, para {dest}")
+                } else {
+                    format!("Vão para {dest}")
+                },
+            ))
             .child(
                 h_flex()
                     .gap_2()
@@ -578,6 +601,33 @@ impl AppView {
                         |d| d.child(bar(pal, pct as f32 / 100.0, color)),
                     )
                     .child(div().text_xs().text_color(color).child(status))
+                    .children(it.suggested.as_ref().filter(|_| it.is_open()).map(|why| {
+                        let id = it.id;
+                        let can_change =
+                            matches!(it.state, UpState::Waiting | UpState::Planning) && it.next_file == 0;
+                        h_flex()
+                            .gap_2()
+                            .items_center()
+                            .child(Icon::new(Lucide::Sparkles).xsmall().text_color(pal.primary))
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(pal.primary)
+                                    .truncate()
+                                    .child(format!("Pasta sugerida pelo nome: {why}")),
+                            )
+                            .when(can_change, |d| {
+                                d.child(
+                                    Button::new(("up-chosen", id as usize))
+                                        .label("Usar o destino escolhido")
+                                        .ghost()
+                                        .xsmall()
+                                        .on_click(
+                                            cx.listener(move |this, _, _, cx| this.use_chosen_dest(id, cx)),
+                                        ),
+                                )
+                            })
+                    }))
                     .children(it.errors.iter().take(5).map(|(f, e)| {
                         div()
                             .text_xs()

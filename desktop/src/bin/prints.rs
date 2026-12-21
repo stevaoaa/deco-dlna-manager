@@ -86,6 +86,9 @@ fn main() {
     std::fs::write(serie.join("Temporada 01").join("Ep 01.srt"), "1\n00:00:01,000 --> 00:00:02,000\nOi\n")
         .unwrap();
     sparse(&dl.join("Curta Metragem.mp4"), 40 << 20);
+    // Episódios de séries que já estão no HD: o destino é sugerido pelo nome.
+    sparse(&dl.join("Frieren.S02E13.1080p.WEB-DL.x265.mkv"), 20 << 20);
+    sparse(&dl.join("[SubsPlease] Naruto Shippuden - 501 (1080p).mkv"), 20 << 20);
     std::fs::create_dir_all(dl.join("Breaking Bad")).unwrap();
     sparse(&dl.join("Breaking Bad").join("S05E16.mkv"), 30 << 20);
     std::fs::create_dir_all(dl.join("Sem vídeos")).unwrap();

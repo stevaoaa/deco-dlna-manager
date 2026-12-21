@@ -8,6 +8,7 @@
 
 use crate::app::{AppView, Page};
 use crate::settings;
+use deco_core::suggest;
 use deco_core::upload::{self, Sent, UploadFile, UploadPlan};
 use deco_core::*;
 use gpui::{Context, PathPromptOptions};
@@ -39,6 +40,8 @@ pub struct UpItem {
     /// Pasta de destino, relativa à área.
     pub dest: String,
     pub fix_names: bool,
+    /// Destino sugerido pelo nome (motivo), em vez do escolhido na tela.
+    pub suggested: Option<String>,
     pub plan: Option<UploadPlan>,
     pub state: UpState,
     /// Bytes dos arquivos já concluídos.
@@ -157,6 +160,8 @@ pub struct UploadQueue {
     pub dest_path: Vec<String>,
     pub dest_area: Area,
     pub fix_names: bool,
+    /// Escolher a pasta pelo nome quando houver uma parecida no HD.
+    pub auto_dest: bool,
     /// Lista de pastas do destino aberta.
     pub browsing: bool,
     /// Confirmação de que a fila vai passar do limite do DLNA.
@@ -187,6 +192,7 @@ impl Default for UploadQueue {
             dest_path: Vec::new(),
             dest_area: Area::Videos,
             fix_names: true,
+            auto_dest: true,
             browsing: false,
             over_limit_ack: false,
             speed: None,
@@ -268,20 +274,35 @@ impl AppView {
         let Ok(text) = std::fs::read_to_string(queue_file()) else { return };
         let Ok(saved) = serde_json::from_str::<Vec<Saved>>(&text) else { return };
         for s in saved {
-            self.push_upload(s.src, s.area, s.dest, s.fix_names, cx);
+            self.push_upload(s.src, s.area, s.dest, s.fix_names, None, cx);
         }
     }
 
-    /// Adiciona arquivos/pastas do PC na fila, com o destino escolhido agora.
+    /// Destino de um item: o sugerido pelo nome (se ligado e houver) ou o escolhido na tela.
+    pub fn dest_for(&self, path: &std::path::Path) -> (Area, String, Option<String>) {
+        let chosen = (self.up.dest_area, self.up.dest_path.join("/"), None);
+        if !self.up.auto_dest {
+            return chosen;
+        }
+        let Some(idx) = &self.index else { return chosen };
+        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        match suggest::suggest(idx, &name, path.is_dir()) {
+            Some(s) => (s.area, s.dest, Some(s.reason)),
+            None => chosen,
+        }
+    }
+
+    /// Adiciona arquivos/pastas do PC na fila. Cada um vai para a pasta sugerida pelo nome,
+    /// se houver, ou para o destino escolhido agora.
     pub fn add_uploads(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
-        let dest = self.up.dest_path.join("/");
-        let (area, fix) = (self.up.dest_area, self.up.fix_names);
+        let fix = self.up.fix_names;
         let mut added = 0;
         for p in paths {
             if self.up.open_items().any(|i| i.src == p) {
                 continue;
             }
-            self.push_upload(p, area, dest.clone(), fix, cx);
+            let (area, dest, suggested) = self.dest_for(&p);
+            self.push_upload(p, area, dest, fix, suggested, cx);
             added += 1;
         }
         if added == 0 {
@@ -298,6 +319,7 @@ impl AppView {
         area: Area,
         dest: String,
         fix_names: bool,
+        suggested: Option<String>,
         cx: &mut Context<Self>,
     ) {
         let id = self.up.next_id;
@@ -308,11 +330,12 @@ impl AppView {
             .unwrap_or_else(|| src.display().to_string());
         self.up.items.push(UpItem {
             id,
-            src: src.clone(),
+            src,
             name,
             area,
-            dest: dest.clone(),
+            dest,
             fix_names,
+            suggested,
             plan: None,
             state: UpState::Planning,
             done_bytes: 0,
@@ -322,6 +345,15 @@ impl AppView {
             already: 0,
             errors: Vec::new(),
         });
+        self.plan_item(id, cx);
+    }
+
+    /// Lê o item no PC (em segundo plano) e monta o plano de envio.
+    fn plan_item(&mut self, id: u64, cx: &mut Context<Self>) {
+        let Some(it) = self.up.item_mut(id) else { return };
+        it.state = UpState::Planning;
+        it.plan = None;
+        let (src, area, dest, fix_names) = (it.src.clone(), it.area, it.dest.clone(), it.fix_names);
         cx.spawn(async move |this, cx| {
             let res = cx
                 .background_executor()
@@ -347,6 +379,27 @@ impl AppView {
             });
         })
         .detach();
+    }
+
+    /// Troca o destino sugerido de um item pelo escolhido na tela.
+    pub fn use_chosen_dest(&mut self, id: u64, cx: &mut Context<Self>) {
+        let (area, dest) = (self.up.dest_area, self.up.dest_path.join("/"));
+        let Some(it) = self.up.item_mut(id) else { return };
+        if !matches!(it.state, UpState::Waiting | UpState::Planning | UpState::Failed(_)) || it.next_file > 0
+        {
+            return;
+        }
+        it.area = area;
+        it.dest = dest;
+        it.suggested = None;
+        self.plan_item(id, cx);
+        self.up.over_limit_ack = false;
+        cx.notify();
+    }
+
+    pub fn toggle_auto_dest(&mut self, cx: &mut Context<Self>) {
+        self.up.auto_dest = !self.up.auto_dest;
+        cx.notify();
     }
 
     pub fn pick_uploads(&mut self, folders: bool, cx: &mut Context<Self>) {
