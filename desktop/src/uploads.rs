@@ -285,8 +285,19 @@ impl AppView {
             return chosen;
         }
         let Some(idx) = &self.index else { return chosen };
+        let matcher = {
+            let mut cache = self.matcher.borrow_mut();
+            match &*cache {
+                Some((of, m)) if Arc::ptr_eq(of, idx) => m.clone(),
+                _ => {
+                    let m = Arc::new(suggest::Matcher::new(idx));
+                    *cache = Some((idx.clone(), m.clone()));
+                    m
+                }
+            }
+        };
         let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        match suggest::suggest(idx, &name, path.is_dir()) {
+        match matcher.suggest(&name, path.is_dir()) {
             Some(s) => (s.area, s.dest, Some(s.reason)),
             None => chosen,
         }

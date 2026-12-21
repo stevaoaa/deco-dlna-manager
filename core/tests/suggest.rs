@@ -30,6 +30,33 @@ fn library() -> MediaIndex {
         (Arquivo, "Vinland Saga (2019)/S01/Ep 01.mkv"),
         (Videos, "Ação e Aventura/Duro de Matar.mkv"),
         (Videos, "Breaking Bad/S05/Breaking.Bad.S05E15.mkv"),
+        // Episódios cujo título não é o nome de nenhuma pasta.
+        (
+            Videos,
+            "Anime/DB Super/2026 - Arco 1 - Beerus/[Kyoshiro] Dragon Ball Super Berrus - Episódio 01 [WEB-DL] [1080p].mkv",
+        ),
+        (
+            Videos,
+            "Anime/DB Super/2026 - Arco 1 - Beerus/[Kyoshiro] Dragon Ball Super Berrus - Episódio 10 [WEB-DL] [1080p].mkv",
+        ),
+        (
+            Arquivo,
+            "Anime/DB Super/Arco 1 - Beerus/[Kyoshiro Fansub] - Dragon Ball SUPER - Episódio 001 [HDTV-720p].mkv",
+        ),
+        (
+            Arquivo,
+            "Anime/DB Super/Arco 1 - Beerus/[Kyoshiro Fansub] - Dragon Ball SUPER - Episódio 014 [HDTV-720p].mkv",
+        ),
+        (
+            Arquivo,
+            "Anime/DBZ/Arco 02 - Freza/[Kyoshiro] Dragon Ball Z - Episódio 039v3 [Blu-Ray] [1080p].mkv",
+        ),
+        (
+            Arquivo,
+            "Anime/DBZ/Arco 03 - Garlic Jr/[Kyoshiro] Dragon Ball Z - Episódio 108v2 [Blu-Ray] [1080p].mkv",
+        ),
+        // Um episódio enviado por engano para a raiz não atrai os próximos.
+        (Videos, "[Kyoshiro] Dragon Ball Super Berrus - Episódio 11 [WEB-DL] [1080p].mkv"),
     ])
 }
 
@@ -56,6 +83,13 @@ fn parses_common_release_names() {
     assert_eq!(parse_name("Ação.e.Aventura", false).title, "acao e aventura");
     assert_eq!(parse_name("Ep 154.mkv", true).title, "");
     assert_eq!(parse_name("11 Egghead", false).title, "egghead");
+    let p = parse_name("[MDAN] Boku no Hero Academia 2 - 14 [ECCBE1E0].mkv", true);
+    assert_eq!((p.title.as_str(), p.season, p.episode), ("boku no hero academia", Some(2), Some(14)));
+    assert_eq!(parse_name("[MDAN] Boku no Hero Academia 2 - 14.mkv", true).group.as_deref(), Some("mdan"));
+    let p = parse_name("[Kyoshiro] Dragon Ball Z - Episódio 039v3 [Blu-Ray] [1080p].mkv", true);
+    assert_eq!((p.title.as_str(), p.episode), ("dragon ball z", Some(39)));
+    let p = parse_name("[Kyoshiro Fansub] - Dragon Ball - Filme 01 - A Lenda de Shenlong [1986].mkv", true);
+    assert_eq!((p.title.as_str(), p.episode), ("dragon ball", None));
 }
 
 #[test]
@@ -78,6 +112,33 @@ fn episode_goes_to_the_same_season() {
     assert_eq!(dest("Frieren.S03E01.mkv", false), Some((Area::Videos, "Frieren".into())));
     // Temporada vinda do nome do arquivo (pasta S05).
     assert_eq!(dest("Breaking.Bad.S05E16.mkv", false), Some((Area::Videos, "Breaking Bad/S05".into())));
+}
+
+#[test]
+fn episode_goes_next_to_videos_with_the_same_name() {
+    let beerus = "Anime/DB Super/2026 - Arco 1 - Beerus";
+    let s = sug("[Kyoshiro] Dragon Ball Super Berrus - Episódio 11 [WEB-DL] [1080p].mkv", false).unwrap();
+    assert_eq!((s.area, s.dest.as_str()), (Area::Videos, beerus));
+    assert!(s.reason.contains("1–10"), "{}", s.reason);
+    // Outro lançamento da mesma série: o título é outro, então vai para a pasta dele.
+    assert_eq!(
+        dest("[Kyoshiro Fansub] - Dragon Ball SUPER - Episódio 002 [HDTV-720p].mkv", false),
+        Some((Area::Arquivo, "Anime/DB Super/Arco 1 - Beerus".into()))
+    );
+    // Versões (`039v3`) contam como episódio.
+    assert_eq!(
+        dest("[Kyoshiro] Dragon Ball Z - Episódio 040 [Blu-Ray] [1080p].mkv", false),
+        Some((Area::Arquivo, "Anime/DBZ/Arco 02 - Freza".into()))
+    );
+    assert_eq!(
+        dest("[Kyoshiro] Dragon Ball Z - Episódio 109v2 [Blu-Ray] [1080p].mkv", false),
+        Some((Area::Arquivo, "Anime/DBZ/Arco 03 - Garlic Jr".into()))
+    );
+    // Pasta com o próximo arco: ao lado do arco que já existe.
+    assert_eq!(
+        dest("[Kyoshiro] Dragon Ball Super Berrus - Arco 2 [1080p]", true),
+        Some((Area::Videos, "Anime/DB Super".into()))
+    );
 }
 
 #[test]

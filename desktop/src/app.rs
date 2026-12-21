@@ -138,6 +138,8 @@ pub struct AppView {
     pub settings: Settings,
     pub(crate) repo: Arc<Mutex<DecoRepo>>,
     pub index: Option<Arc<MediaIndex>>,
+    /// Índice de títulos para sugerir destino, do `index` guardado junto (refeito quando ele muda).
+    pub(crate) matcher: std::cell::RefCell<Option<(Arc<MediaIndex>, Arc<deco_core::suggest::Matcher>)>>,
     /// Renomeações registradas: nome atual → nome original.
     pub renames: Vec<(String, String)>,
     pub path: Vec<String>,
@@ -205,6 +207,7 @@ impl AppView {
             settings,
             repo,
             index: None,
+            matcher: Default::default(),
             renames: Vec::new(),
             path: Vec::new(),
             selected: BTreeSet::new(),
