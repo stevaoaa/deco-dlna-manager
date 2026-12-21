@@ -14,5 +14,5 @@ docker run -d --rm --name deco-demo-smb -p 445:445 -v /tmp/deco-demo:/share deco
 No emulador, o computador é `10.0.2.2`. Compile o app já apontando para lá (sem o IP real do `.env`):
 
 ```sh
-DECO_HOST=10.0.2.2 DECO_SHARE=HD ./gradlew assembleDebug
+cd android && DECO_HOST=10.0.2.2 DECO_SHARE=HD ./gradlew assembleDebug
 ```

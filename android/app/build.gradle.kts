@@ -5,10 +5,10 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// Configuração pessoal (endereço do Deco etc.) vem do arquivo .env na raiz do projeto
+// Configuração pessoal (endereço do Deco etc.) vem do arquivo .env na raiz do monorepo
 // ou de variáveis de ambiente — nunca do código. Veja .env.example.
 val dotEnv = Properties().apply {
-    val f = rootProject.file(".env")
+    val f = rootProject.file("../.env")
     if (f.exists()) f.reader().use { load(it) }
 }
 fun env(key: String, default: String = ""): String =
@@ -85,7 +85,7 @@ tasks.withType<Test>().configureEach {
     testLogging { events("passed", "failed", "skipped"); showStandardStreams = true }
 }
 
-// ./gradlew dist → compila o release e deixa o APK em dist/DecoDLNA.apk (pasta fora do git)
+// ./gradlew dist → compila o release e deixa o APK em ../dist/DecoDLNA.apk (pasta fora do git)
 tasks.register<Copy>("dist") {
     group = "build"
     description = "Compila o release e copia o APK para dist/"
@@ -93,5 +93,5 @@ tasks.register<Copy>("dist") {
     from(layout.buildDirectory.dir("outputs/apk/release"))
     include("*.apk")
     rename { "DecoDLNA.apk" }
-    into(rootProject.layout.projectDirectory.dir("dist"))
+    into(rootProject.layout.projectDirectory.dir("../dist"))
 }

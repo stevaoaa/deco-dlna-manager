@@ -4,16 +4,21 @@
 # Notas locais do Claude Code
 CLAUDE.md
 
-# Build / Gradle
+# Build / Gradle (android/)
 .gradle/
 .kotlin/
 build/
-app/build/
 local.properties
 *.apk
 
-# APK compilado (./gradlew dist)
-dist/
+# Build / Cargo (core/, desktop/)
+/target/
+
+# Python
+__pycache__/
+
+# Artefatos prontos (APK do ./gradlew dist etc.)
+/dist/
 
 # Prints do app (ficam só local)
 /screenshots/

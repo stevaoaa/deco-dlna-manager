@@ -7,7 +7,7 @@
 //   paleta.css   → variáveis CSS usadas pelo protótipo (claro em :root, escuro em [data-theme="dark"])
 //   paleta.json  → todos os tokens em hex, para gerar o Color.kt do app
 //   PALETA.md    → tabela de tokens + verificação de contraste (WCAG)
-//   ../../app/src/main/java/app/decomanager/ui/theme/Palette.kt → esquemas do app (Compose)
+//   ../../android/app/src/main/java/app/decomanager/ui/theme/Palette.kt → esquemas do app (Compose)
 import {
   argbFromHex, hexFromArgb, Hct, SchemeTonalSpot, MaterialDynamicColors, Blend, TonalPalette,
 } from '@material/material-color-utilities';
@@ -153,7 +153,7 @@ ${PARES.map(([fg, bg, min, uso], i) => {
 writeFileSync('PALETA.md', md);
 
 // Kotlin (Compose): ColorScheme do Material 3 + cores de status
-const KT_DIR = '../../app/src/main/java/app/decomanager/ui/theme';
+const KT_DIR = '../../android/app/src/main/java/app/decomanager/ui/theme';
 const argb = hex => '0xFF' + hex.slice(1).toUpperCase();
 const STATUS = ['visivel', 'onVisivel', 'visivelContainer', 'onVisivelContainer', 'parcial', 'onParcial', 'parcialContainer', 'onParcialContainer'];
 const ktScheme = (fn, t) => `${fn}(\n${PAPEIS.map(k => `    ${k} = Color(${argb(t[k])}),`).join('\n')}\n)`;

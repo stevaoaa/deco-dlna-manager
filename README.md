@@ -78,6 +78,17 @@ sudo mount -t cifs //$DECO_HOST/$DECO_SHARE /mnt/deco -o guest,uid=$(id -u),gid=
 python3 scripts/deco-manager.py
 ```
 
+## Estrutura do repositório
+
+| Pasta            | O que é                                                        |
+|------------------|----------------------------------------------------------------|
+| `android/`       | app Android (Kotlin + Jetpack Compose, projeto Gradle)         |
+| `scripts/`       | script de PC original, em Python                               |
+| `system-design/` | protótipo da interface e gerador da paleta de cores            |
+| `docs/`          | prints e biblioteca de demonstração (Samba em Docker)          |
+
+O `.env` fica na raiz e vale para todos os projetos.
+
 ## Build
 
 Requer JDK 17+ e Android SDK (platform `android-37.2`, build-tools 36.1.0).
@@ -97,6 +108,7 @@ no primeiro uso. Usuário e senha do SMB nunca entram no build: são informados 
 ### Compilar
 
 ```sh
+cd android
 echo "sdk.dir=/caminho/do/android-sdk" > local.properties
 ./gradlew dist
 # APK: dist/DecoDLNA.apk (assinado com a chave de debug)
@@ -105,6 +117,7 @@ echo "sdk.dir=/caminho/do/android-sdk" > local.properties
 ### Testes
 
 ```sh
+cd android
 ./gradlew testDebugUnitTest                         # lógica e paths
 DECO_IT=1 ./gradlew testDebugUnitTest               # contra o Deco real, usando o .env (veja os comentários em DecoRepoIntegrationTest)
 ```
@@ -113,7 +126,7 @@ DECO_IT=1 ./gradlew testDebugUnitTest               # contra o Deco real, usando
 
 O protótipo da interface fica em `system-design/prototipo.html`. As cores vêm de
 `system-design/paleta/gerar.mjs` (Material Color Utilities), que gera o CSS do protótipo e o
-`ui/theme/Palette.kt` do app, e confere o contraste (WCAG AA):
+`android/.../ui/theme/Palette.kt` do app, e confere o contraste (WCAG AA):
 
 ```sh
 cd system-design/paleta && npm install && npm run gerar
