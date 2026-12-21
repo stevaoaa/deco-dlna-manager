@@ -5,3 +5,13 @@ members = ["core", "desktop"]
 [workspace.package]
 edition = "2024"
 license = "MIT"
+
+# Release sem símbolos de depuração (70 → 51 MB no desktop).
+[profile.release]
+strip = true
+
+# Binário para distribuir (`make desktop-dist`): LTO completo, 51 → 40 MB, mas o build leva ~13 min.
+[profile.dist]
+inherits = "release"
+lto = "fat"
+codegen-units = 1
