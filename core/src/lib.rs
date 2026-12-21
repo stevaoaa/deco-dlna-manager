@@ -5,6 +5,7 @@
 //! - [`fs`]: a trait [`fs::Fs`] e a implementação em pasta local;
 //! - [`smb_fs`]: o compartilhamento do Deco via SMB (feature `smb`);
 //! - [`repo`]: scan, mostrar/ocultar, corrigir/desfazer nomes e reset;
+//! - [`suggest`]: pasta de destino sugerida pelo nome do download;
 //! - [`upload`]: envio de arquivos do PC para o HD (`.parcial`, retomada).
 
 pub mod config;
@@ -13,6 +14,7 @@ pub mod model;
 pub mod repo;
 #[cfg(feature = "smb")]
 pub mod smb_fs;
+pub mod suggest;
 pub mod upload;
 
 pub use config::ServerConfig;
