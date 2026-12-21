@@ -228,3 +228,97 @@ pub fn reset_everything(make: Factory) {
     assert!(fs.exists(r"Videos\zz-teste\S02\ep3.mkv").unwrap());
     assert!(!fs.exists(r".Arquivo\zz-teste").unwrap());
 }
+
+// ── Envio ──────────────────────────────────────────────────────
+
+/// Uma pasta de downloads no PC: série com nome problemático, legenda e lixo de download.
+fn downloads() -> tempfile::TempDir {
+    let d = tempfile::tempdir().unwrap();
+    let s = d.path().join("Nova Serie (2024) [1080p]");
+    std::fs::create_dir_all(s.join("S01 (Dub)")).unwrap();
+    // Maior que um bloco, para passar por várias gravações.
+    let big: Vec<u8> = (0..(2 * 1024 * 1024 + 123)).map(|i| (i % 251) as u8).collect();
+    std::fs::write(s.join("S01 (Dub)").join("e1.mkv"), &big).unwrap();
+    std::fs::write(s.join("S01 (Dub)").join("e1.srt"), b"legenda").unwrap();
+    std::fs::write(s.join("S01 (Dub)").join("e2.mkv.part"), b"incompleto").unwrap();
+    std::fs::write(s.join(".nfo-oculto"), b"x").unwrap();
+    std::fs::write(d.path().join("Filme Solto.mp4"), b"filme").unwrap();
+    d
+}
+
+fn send_all(fs: &dyn Fs, p: &upload::UploadPlan) -> Vec<upload::Sent> {
+    p.files.iter().map(|f| upload::send_file(fs, p.area, f, &|| false, &mut |_| {}).unwrap()).collect()
+}
+
+pub fn upload_folder_and_file(make: Factory) {
+    let dl = downloads();
+    let mut r = repo(make);
+    let fs = make();
+    let before = r.index().unwrap().count(Area::Videos);
+
+    let p = upload::plan(&dl.path().join("Nova Serie (2024) [1080p]"), Area::Videos, "", true).unwrap();
+    assert_eq!(p.rel, "Nova Serie 2024 1080p");
+    assert_eq!(
+        p.files.iter().map(|f| f.rel.as_str()).collect::<Vec<_>>(),
+        ["Nova Serie 2024 1080p/S01 Dub/e1.mkv", "Nova Serie 2024 1080p/S01 Dub/e1.srt"]
+    );
+    assert_eq!((p.videos, p.skipped, p.renamed.len()), (1, 2, 2));
+    assert_eq!(send_all(fs.as_ref(), &p), [upload::Sent::Uploaded; 2]);
+    let sent = fs.read(r"Videos\Nova Serie 2024 1080p\S01 Dub\e1.mkv").unwrap();
+    assert_eq!(sent, std::fs::read(&p.files[0].src).unwrap());
+    assert!(!fs.exists(r"Videos\Nova Serie 2024 1080p\S01 Dub\e1.mkv.parcial").unwrap());
+    r.refresh_uploaded(p.area, &p.rel, p.is_dir).unwrap();
+
+    // Arquivo solto dentro de uma série que só existe oculta: a pasta passa a existir nas duas áreas.
+    let f = upload::plan(&dl.path().join("Filme Solto.mp4"), Area::Videos, "zz-teste/S01", false).unwrap();
+    assert_eq!(send_all(fs.as_ref(), &f), [upload::Sent::Uploaded]);
+    r.refresh_uploaded(f.area, &f.rel, f.is_dir).unwrap();
+
+    assert_eq!(r.index().unwrap().count(Area::Videos), before + 2);
+    let zz = item(&r, "", "zz-teste");
+    assert!(zz.partial(), "zz-teste deveria ficar parcial: {zz:?}");
+    assert_matches_fresh_scan(&r, make);
+
+    // Mandar de novo: já está lá.
+    assert_eq!(send_all(fs.as_ref(), &p), [upload::Sent::AlreadyThere; 2]);
+}
+
+pub fn upload_resumes_partial(make: Factory) {
+    let dl = downloads();
+    let fs = make();
+    let p = upload::plan(&dl.path().join("Nova Serie (2024) [1080p]"), Area::Arquivo, "", true).unwrap();
+    let f = &p.files[0];
+    let data = std::fs::read(&f.src).unwrap();
+
+    // Para no meio (depois do primeiro bloco).
+    let stop = std::cell::Cell::new(false);
+    let res = upload::send_file(fs.as_ref(), p.area, f, &|| stop.get(), &mut |n| {
+        if n > 0 {
+            stop.set(true)
+        }
+    });
+    assert_eq!(res, Err(FsError::Cancelled));
+    let partial = r".Arquivo\Nova Serie 2024 1080p\S01 Dub\e1.mkv.parcial";
+    let had = fs.entry(partial).unwrap().unwrap().size;
+    assert!(had > 0 && had < f.size, "parcial com {had} bytes");
+    assert!(!fs.exists(r".Arquivo\Nova Serie 2024 1080p\S01 Dub\e1.mkv").unwrap());
+    assert_eq!(upload::already_sent(fs.as_ref(), p.area, f).unwrap(), had);
+
+    // Continua de onde parou.
+    let mut first = None;
+    let res = upload::send_file(fs.as_ref(), p.area, f, &|| false, &mut |n| {
+        first.get_or_insert(n);
+    });
+    assert_eq!(res, Ok(upload::Sent::Uploaded));
+    assert_eq!(first, Some(had));
+    assert_eq!(fs.read(r".Arquivo\Nova Serie 2024 1080p\S01 Dub\e1.mkv").unwrap(), data);
+    assert!(!fs.exists(partial).unwrap());
+
+    // Nome igual com conteúdo diferente: não sobrescreve.
+    std::fs::write(&f.src, b"outro").unwrap();
+    let p2 = upload::plan(&dl.path().join("Nova Serie (2024) [1080p]"), Area::Arquivo, "", true).unwrap();
+    assert_eq!(
+        upload::send_file(fs.as_ref(), p2.area, &p2.files[0], &|| false, &mut |_| {}),
+        Err(FsError::Collision)
+    );
+}

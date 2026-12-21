@@ -7,8 +7,9 @@
 use crate::config::ServerConfig;
 use crate::fs::{Entry, FileWriter, Fs, FsError, FsResult};
 use smb::{
-    Client, ClientConfig, CreateOptions, Directory, FileAccessMask, FileAttributes, FileCreateArgs,
-    FileDispositionInformation, FileFullDirectoryInformation, FileRenameInformation, Resource, UncPath,
+    Client, ClientConfig, CreateDisposition, CreateOptions, Directory, FileAccessMask, FileAttributes,
+    FileCreateArgs, FileDispositionInformation, FileFullDirectoryInformation, FileRenameInformation,
+    Resource, UncPath,
 };
 use std::str::FromStr;
 use std::sync::{Arc, Mutex};
@@ -294,6 +295,23 @@ impl Fs for SmbFs {
                 Err(FsError::Other("É uma pasta".into()))
             }
         }
+    }
+
+    fn open_resume(&self, path: &str) -> FsResult<(Box<dyn FileWriter>, u64)> {
+        self.op(|c| {
+            let args = FileCreateArgs::make_create_new(Default::default(), Default::default())
+                .with_disposition(CreateDisposition::OpenIf);
+            match c.open(path, &args)? {
+                Resource::File(f) => {
+                    let len = smb::GetLen::get_len(&f).map_err(map_err)?;
+                    Ok((Box::new(SmbWriter { file: f }) as Box<dyn FileWriter>, len))
+                }
+                other => {
+                    close(other)?;
+                    Err(FsError::Other("É uma pasta".into()))
+                }
+            }
+        })
     }
 }
 

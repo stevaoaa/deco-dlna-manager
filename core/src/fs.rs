@@ -84,6 +84,8 @@ pub trait Fs: Send + Sync {
     fn read(&self, path: &str) -> FsResult<Vec<u8>>;
     /// Cria ou sobrescreve o arquivo.
     fn create(&self, path: &str) -> FsResult<Box<dyn FileWriter>>;
+    /// Abre para continuar gravando (cria se não existe, sem truncar) e diz o tamanho atual.
+    fn open_resume(&self, path: &str) -> FsResult<(Box<dyn FileWriter>, u64)>;
 
     // ── Derivadas ──
 
@@ -97,6 +99,15 @@ pub trait Fs: Send + Sync {
 
     fn exists(&self, path: &str) -> FsResult<bool> {
         Ok(self.stat(path)?.is_some())
+    }
+
+    /// A entrada `path` (tamanho, data), lendo a pasta-mãe. `None` se não existe.
+    fn entry(&self, path: &str) -> FsResult<Option<Entry>> {
+        let (parent, name) = match path.rsplit_once('\\') {
+            Some((p, n)) => (p, n),
+            None => ("", path),
+        };
+        Ok(self.list_or_none(parent)?.and_then(|l| l.into_iter().find(|e| e.name.eq_ignore_ascii_case(name))))
     }
 
     fn is_dir(&self, path: &str) -> FsResult<bool> {
@@ -238,6 +249,17 @@ impl Fs for LocalFs {
     fn create(&self, path: &str) -> FsResult<Box<dyn FileWriter>> {
         let f = std::fs::File::create(self.p(path)).map_err(io_err)?;
         Ok(Box::new(LocalWriter(f)))
+    }
+
+    fn open_resume(&self, path: &str) -> FsResult<(Box<dyn FileWriter>, u64)> {
+        let f = std::fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(self.p(path))
+            .map_err(io_err)?;
+        let len = f.metadata().map_err(io_err)?.len();
+        Ok((Box::new(LocalWriter(f)), len))
     }
 }
 

@@ -72,4 +72,6 @@ smb!(
     move_failure_reports_reason,
     fix_and_undo_names,
     reset_everything,
+    upload_folder_and_file,
+    upload_resumes_partial,
 );

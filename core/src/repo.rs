@@ -258,6 +258,26 @@ impl DecoRepo {
         r
     }
 
+    /// Atualiza o índice depois de um envio para `rel` em `area`: relê a pasta enviada
+    /// (ou os soltos da pasta onde o arquivo caiu) e grava o cache.
+    pub fn refresh_uploaded(&mut self, area: Area, rel: &str, is_dir: bool) -> FsResult<()> {
+        self.update_index(|_, _, dirs| {
+            let mut p = parent_rel(rel);
+            while !p.is_empty() {
+                dirs.insert(DirRef::new(area, p));
+                p = parent_rel(p);
+            }
+            Ok(())
+        })?;
+        if is_dir {
+            self.refresh_subtree(rel)?
+        } else {
+            self.refresh_loose(parent_rel(rel))?
+        }
+        self.persist();
+        Ok(())
+    }
+
     /// Relê a pasta `rel` inteira nas duas áreas.
     fn refresh_subtree(&mut self, rel: &str) -> FsResult<()> {
         self.update_index(|fs, files, dirs| {
