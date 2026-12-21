@@ -10,6 +10,8 @@ SMBTEST_DIR ?= /tmp/deco-smbtest
 SMBTEST_PORT ?= 4446
 PRINTS_DIR  ?= /tmp/deco-prints-desktop
 BIN_DIR     ?= $(HOME)/.local/bin
+APPS_DIR    ?= $(HOME)/.local/share/applications
+ICONS_DIR   ?= $(HOME)/.local/share/icons/hicolor/scalable/apps
 APK         := dist/DecoDLNA.apk
 
 # Rust: usa o `cargo` do PATH; se não houver, procura uma instalação em ~/Ferramentas.
@@ -25,7 +27,7 @@ endif
 GRADLE := cd android && ./gradlew
 
 .DEFAULT_GOAL := help
-.PHONY: help apk install android-test android-it desktop desktop-release desktop-dist desktop-install \
+.PHONY: help apk install android-test android-it desktop desktop-release desktop-dist desktop-install desktop-uninstall \
         core-test test smb-test fmt lint check demo demo-stop demo-clean demo-image \
         prints-desktop paleta clean
 
@@ -63,10 +65,17 @@ desktop-dist: ## Compila o desktop otimizado e copia para dist/
 	cp target/release/deco-dlna dist/
 	@ls -lh dist/deco-dlna
 
-desktop-install: desktop-dist ## Instala o desktop como o comando `deco` (em ~/.local/bin)
-	@mkdir -p $(BIN_DIR)
+desktop-install: desktop-dist ## Instala o desktop: comando `deco` e atalho no menu de apps
+	@mkdir -p $(BIN_DIR) $(APPS_DIR) $(ICONS_DIR)
 	install -m 755 dist/deco-dlna $(BIN_DIR)/deco
-	@echo "Instalado: $(BIN_DIR)/deco"
+	install -m 644 desktop/assets/deco-dlna-manager.svg $(ICONS_DIR)/
+	sed 's|@BIN@|$(BIN_DIR)/deco|' desktop/assets/deco-dlna-manager.desktop > $(APPS_DIR)/deco-dlna-manager.desktop
+	-@command -v update-desktop-database >/dev/null && update-desktop-database -q $(APPS_DIR)
+	-@command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -q -t $(dir $(ICONS_DIR:/=)) 2>/dev/null; true
+	@echo "Instalado: $(BIN_DIR)/deco e o atalho \"Deco DLNA\" no menu de apps"
+
+desktop-uninstall: ## Remove o comando `deco` e o atalho do menu
+	rm -f $(BIN_DIR)/deco $(APPS_DIR)/deco-dlna-manager.desktop $(ICONS_DIR)/deco-dlna-manager.svg
 
 prints-desktop: ## Prints do desktop sem janela, contra a demo (rode `make demo` antes; mexe na demo)
 	cargo run -p deco-desktop --features prints --bin prints -- $(PRINTS_DIR) 127.0.0.1:$(DEMO_PORT) HD

@@ -142,7 +142,7 @@ make apk              # APK em dist/DecoDLNA.apk
 make install          # compila e instala no celular via adb
 make desktop          # roda o app desktop
 make desktop-dist     # binário otimizado em dist/deco-dlna
-make desktop-install  # instala o desktop como o comando `deco` (~/.local/bin)
+make desktop-install  # instala o desktop: comando `deco` e "Deco DLNA" no menu de apps
 make check            # formatação, clippy e todos os testes locais
 make smb-test         # testes do core contra um Samba vazio em Docker
 make demo             # biblioteca fictícia num Samba em Docker (make demo-stop para parar)

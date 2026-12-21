@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Deco DLNA
+GenericName=Gerenciador do DLNA do Deco
+Comment=Escolhe o que o DLNA do Deco mostra e envia downloads do PC para o HD
+Exec=@BIN@
+Icon=deco-dlna-manager
+Terminal=false
+Categories=AudioVideo;Video;
+Keywords=deco;dlna;tv;séries;filmes;hd;enviar;
+StartupWMClass=deco-dlna-manager
