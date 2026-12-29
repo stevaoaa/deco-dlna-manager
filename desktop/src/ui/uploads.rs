@@ -19,6 +19,8 @@ use gpui_kit_assets::IconName as Lucide;
 
 /// Quantas subpastas mostrar no seletor de destino antes de resumir.
 const MAX_FOLDERS: usize = 200;
+/// Quantos itens de uma pasta citar na linha da fila.
+const MAX_CONTENTS: usize = 3;
 
 pub fn fmt_bytes(b: u64) -> String {
     const MB: f64 = 1024.0 * 1024.0;
@@ -561,6 +563,12 @@ impl AppView {
                 details.push(format!("{} nome(s) corrigido(s)", p.renamed.len()));
             }
         }
+        let inside = it.contents();
+        let contents = (it.is_open() && !inside.is_empty()).then(|| {
+            let more = inside.len().saturating_sub(MAX_CONTENTS);
+            let names = inside[..inside.len() - more].join(", ");
+            if more > 0 { format!("Contém {names} e mais {more}") } else { format!("Contém {names}") }
+        });
         let pct = (it.sent() as f32 / it.total().max(1) as f32 * 100.0) as u32;
         let (status, color): (String, gpui::Hsla) = match &it.state {
             UpState::Planning => ("Lendo no PC…".into(), pal.on_surface_variant),
@@ -609,6 +617,10 @@ impl AppView {
                             .text_color(pal.on_surface_variant)
                             .truncate()
                             .child(details.join(" · ")),
+                    )
+                    .children(
+                        contents
+                            .map(|c| div().text_xs().text_color(pal.on_surface_variant).truncate().child(c)),
                     )
                     .when(
                         matches!(it.state, UpState::Sending | UpState::Stopped)

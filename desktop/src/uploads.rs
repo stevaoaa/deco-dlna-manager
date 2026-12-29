@@ -88,6 +88,20 @@ impl UpItem {
         format!("{}/{}", self.area.root(), rel)
     }
 
+    /// O que há logo dentro de uma pasta da fila (`Ep 01.mkv`, `Temporada 01`), sem repetir.
+    pub fn contents(&self) -> Vec<&str> {
+        let Some(p) = self.plan.as_ref().filter(|p| p.is_dir) else { return Vec::new() };
+        let mut out: Vec<&str> = Vec::new();
+        for f in &p.files {
+            let inside = f.rel.strip_prefix(&p.rel).unwrap_or(&f.rel).trim_start_matches('/');
+            let first = inside.split('/').next().unwrap_or(inside);
+            if !out.contains(&first) {
+                out.push(first);
+            }
+        }
+        out
+    }
+
     fn remaining_videos(&self) -> usize {
         let Some(p) = &self.plan else { return 0 };
         p.files.iter().skip(self.next_file).filter(|f| is_video(&f.rel)).count()
@@ -152,6 +166,11 @@ fn scan_pc(dir: &std::path::Path, fix: bool) -> std::io::Result<Vec<PcItem>> {
     }
     out.sort_by_key(|i| std::cmp::Reverse(i.mtime));
     Ok(out)
+}
+
+/// `path` é a pasta de downloads, ou uma pasta acima dela?
+fn holds_downloads(path: &std::path::Path, watch: &std::path::Path) -> bool {
+    watch.starts_with(path)
 }
 
 /// O que fica salvo da fila entre sessões.
@@ -361,6 +380,11 @@ impl AppView {
             self.show_message("Espere terminar o ajuste das legendas.", cx);
             return;
         }
+        // O seletor devolve a pasta aberta quando nada dentro dela foi marcado: sem isto, a
+        // pasta de downloads inteira iria para a fila como se fosse uma série.
+        let watch = self.settings.watch_dir();
+        let (whole, paths): (Vec<_>, Vec<_>) =
+            paths.into_iter().partition(|p| watch.as_ref().is_some_and(|w| holds_downloads(p, w)));
         for p in paths {
             if self.up.open_items().any(|i| i.src == p) {
                 continue;
@@ -369,7 +393,12 @@ impl AppView {
             self.push_upload(p, area, dest, fix, suggested, cx);
             added += 1;
         }
-        if added == 0 {
+        if !whole.is_empty() {
+            self.show_message(
+                "Essa é a pasta de downloads inteira. Escolha uma série ou um arquivo dentro dela.",
+                cx,
+            );
+        } else if added == 0 {
             self.show_message("Esses itens já estão na fila.", cx);
         }
         self.up.over_limit_ack = false;
@@ -966,6 +995,30 @@ mod tests {
         }
         q.items = vec![item("/dl/Serie", UpState::Done, true)];
         assert!(q.edit_locked(dir).is_none());
+    }
+
+    #[test]
+    fn nao_poe_a_pasta_de_downloads_inteira() {
+        let watch = Path::new("/home/x/Vídeos");
+        assert!(holds_downloads(watch, watch) && holds_downloads(Path::new("/home/x"), watch));
+        assert!(!holds_downloads(Path::new("/home/x/Vídeos/Serie"), watch));
+        assert!(!holds_downloads(Path::new("/home/x/Vídeos 2"), watch));
+    }
+
+    #[test]
+    fn mostra_o_que_ha_na_pasta() {
+        let dir = std::env::temp_dir().join(format!("deco-fila-{}", std::process::id()));
+        let root = dir.join("Serie [x]");
+        std::fs::create_dir_all(root.join("T1")).unwrap();
+        for f in ["T1/a.mkv", "T1/b.mkv", "filme.mkv"] {
+            std::fs::write(root.join(f), "x").unwrap();
+        }
+        let mut it = item("", UpState::Waiting, false);
+        it.plan = Some(upload::plan(&root, Area::Videos, "", true).unwrap());
+        assert_eq!(it.contents(), ["T1", "filme.mkv"]);
+        it.plan = Some(upload::plan(&root.join("filme.mkv"), Area::Videos, "", true).unwrap());
+        assert!(it.contents().is_empty());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
