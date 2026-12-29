@@ -8,6 +8,7 @@
 
 use crate::app::{AppView, Page};
 use crate::settings;
+use crate::subs::{is_mkv, overlaps};
 use deco_core::suggest;
 use deco_core::upload::{self, Sent, UploadFile, UploadPlan};
 use deco_core::*;
@@ -50,6 +51,8 @@ pub struct UpItem {
     pub cur_bytes: u64,
     /// Próximo arquivo do plano a enviar.
     pub next_file: usize,
+    /// O envio já começou alguma vez: pode haver um `.parcial` no HD.
+    pub started: bool,
     pub current: Option<String>,
     /// Arquivos que já estavam no HD.
     pub already: usize,
@@ -69,6 +72,14 @@ impl UpItem {
     /// Ainda vai (ou pode) ser enviado.
     pub fn is_open(&self) -> bool {
         matches!(self.state, UpState::Planning | UpState::Waiting | UpState::Sending | UpState::Stopped)
+    }
+
+    /// Aberto, ou interrompido por erro com arquivos ainda por enviar (dá para retomar).
+    fn unfinished(&self) -> bool {
+        self.is_open()
+            || self.started
+                && self.state != UpState::Done
+                && self.plan.as_ref().is_some_and(|p| self.next_file < p.files.len())
     }
 
     /// Onde o item vai ficar no HD (`Videos/Serie`).
@@ -93,6 +104,8 @@ pub struct PcItem {
     pub hd_name: String,
     pub size: u64,
     pub videos: usize,
+    /// Tem algum MKV (dá para ajustar legendas).
+    pub has_mkv: bool,
     /// Última modificação, para listar os mais novos primeiro.
     pub mtime: std::time::SystemTime,
 }
@@ -120,12 +133,14 @@ fn scan_pc(dir: &std::path::Path, fix: bool) -> std::io::Result<Vec<PcItem>> {
                     hd_name,
                     size: p.total,
                     videos: p.videos,
+                    has_mkv: p.files.iter().any(|f| is_mkv(&f.rel)),
                     mtime,
                 });
             }
         } else if is_indexed_video(&name) {
             out.push(PcItem {
                 path,
+                has_mkv: is_mkv(&name),
                 hd_name: name.clone(),
                 name,
                 is_dir: false,
@@ -146,6 +161,13 @@ struct Saved {
     area: Area,
     dest: String,
     fix_names: bool,
+    /// Filas salvas por versões antigas não dizem: supõe que já começou.
+    #[serde(default = "yes")]
+    started: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 fn queue_file() -> PathBuf {
@@ -233,14 +255,38 @@ impl UploadQueue {
         self.open_items().filter(|i| i.area == Area::Videos).map(|i| i.remaining_videos()).sum()
     }
 
+    /// Motivo para não alterar este arquivo ou pasta do PC agora. Com o envio já começado, o
+    /// `.parcial` no HD continuaria com o começo do arquivo antigo e o resto do novo.
+    pub fn edit_locked(&self, path: &std::path::Path) -> Option<&'static str> {
+        for it in self.items.iter().filter(|i| i.state != UpState::Done && overlaps(&i.src, path)) {
+            if it.started {
+                return Some(
+                    "O envio deste item já começou. Para ajustar as legendas, tire-o da fila antes.",
+                );
+            }
+            if self.running && it.is_open() {
+                return Some("Pause o envio para ajustar as legendas de um item da fila.");
+            }
+        }
+        None
+    }
+
     pub fn can_start(&self) -> bool {
         !self.running && self.items.iter().any(|i| matches!(i.state, UpState::Waiting | UpState::Stopped))
     }
 
     fn save(&self) {
         let saved: Vec<Saved> = self
-            .open_items()
-            .map(|i| Saved { src: i.src.clone(), area: i.area, dest: i.dest.clone(), fix_names: i.fix_names })
+            .items
+            .iter()
+            .filter(|i| i.unfinished())
+            .map(|i| Saved {
+                src: i.src.clone(),
+                area: i.area,
+                dest: i.dest.clone(),
+                fix_names: i.fix_names,
+                started: i.started,
+            })
             .collect();
         let path = queue_file();
         if saved.is_empty() {
@@ -275,6 +321,9 @@ impl AppView {
         let Ok(saved) = serde_json::from_str::<Vec<Saved>>(&text) else { return };
         for s in saved {
             self.push_upload(s.src, s.area, s.dest, s.fix_names, None, cx);
+            if let Some(it) = self.up.items.last_mut() {
+                it.started = s.started;
+            }
         }
     }
 
@@ -308,6 +357,10 @@ impl AppView {
     pub fn add_uploads(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
         let fix = self.up.fix_names;
         let mut added = 0;
+        if self.subs_applying() {
+            self.show_message("Espere terminar o ajuste das legendas.", cx);
+            return;
+        }
         for p in paths {
             if self.up.open_items().any(|i| i.src == p) {
                 continue;
@@ -352,6 +405,7 @@ impl AppView {
             done_bytes: 0,
             cur_bytes: 0,
             next_file: 0,
+            started: false,
             current: None,
             already: 0,
             errors: Vec::new(),
@@ -360,7 +414,7 @@ impl AppView {
     }
 
     /// Lê o item no PC (em segundo plano) e monta o plano de envio.
-    fn plan_item(&mut self, id: u64, cx: &mut Context<Self>) {
+    pub(crate) fn plan_item(&mut self, id: u64, cx: &mut Context<Self>) {
         let Some(it) = self.up.item_mut(id) else { return };
         it.state = UpState::Planning;
         it.plan = None;
@@ -435,7 +489,7 @@ impl AppView {
             return;
         }
         let it = self.up.items.remove(pos);
-        if let Some(p) = it.plan.filter(|_| it.next_file > 0 || it.state == UpState::Stopped) {
+        if let Some(p) = it.plan.filter(|_| it.started) {
             let partials: Vec<String> = p
                 .files
                 .iter()
@@ -457,7 +511,7 @@ impl AppView {
     }
 
     pub fn clear_finished_uploads(&mut self, cx: &mut Context<Self>) {
-        self.up.items.retain(|i| i.is_open());
+        self.up.items.retain(|i| i.unfinished());
         cx.notify();
     }
 
@@ -475,6 +529,10 @@ impl AppView {
 
     pub fn start_uploads(&mut self, cx: &mut Context<Self>) {
         if !self.up.can_start() || !self.settings.server().is_complete() {
+            return;
+        }
+        if self.subs_applying() {
+            self.show_message("Espere terminar o ajuste das legendas.", cx);
             return;
         }
         let (_, to) = self.uploads_projection();
@@ -642,6 +700,9 @@ impl AppView {
             None => {
                 let p = self.up.items.iter().position(|i| i.state == UpState::Waiting)?;
                 self.up.items[p].state = UpState::Sending;
+                self.up.items[p].started = true;
+                // Já salvo como começado, mesmo que o app feche no meio.
+                self.up.save();
                 p
             }
         };
@@ -855,5 +916,61 @@ impl AppView {
             }
         }
         self.set_page(Page::Uploads, cx);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    fn item(src: &str, state: UpState, started: bool) -> UpItem {
+        UpItem {
+            id: 1,
+            src: src.into(),
+            name: String::new(),
+            area: Area::Videos,
+            dest: String::new(),
+            fix_names: true,
+            suggested: None,
+            plan: None,
+            state,
+            done_bytes: 0,
+            cur_bytes: 0,
+            next_file: 0,
+            started,
+            current: None,
+            already: 0,
+            errors: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn nao_edita_arquivo_com_envio_comecado() {
+        let mut q = UploadQueue::default();
+        let (dir, ep) = (Path::new("/dl/Serie"), Path::new("/dl/Serie/01.mkv"));
+        assert!(q.edit_locked(dir).is_none());
+
+        // Esperando na fila: pode, menos enquanto ela roda.
+        q.items = vec![item("/dl/Serie", UpState::Waiting, false)];
+        assert!(q.edit_locked(dir).is_none());
+        q.running = true;
+        assert!(q.edit_locked(dir).is_some());
+        q.running = false;
+
+        // Começado e parado (inclusive por erro): não, nem a pasta nem um arquivo dela.
+        for state in [UpState::Stopped, UpState::Waiting, UpState::Failed("caiu".into())] {
+            q.items = vec![item("/dl/Serie", state, true)];
+            assert!(q.edit_locked(dir).is_some() && q.edit_locked(ep).is_some());
+            assert!(q.edit_locked(Path::new("/dl/Serie 2")).is_none());
+        }
+        q.items = vec![item("/dl/Serie", UpState::Done, true)];
+        assert!(q.edit_locked(dir).is_none());
+    }
+
+    #[test]
+    fn fila_salva_antiga_conta_como_comecada() {
+        let old = r#"{"src":"/dl/a.mkv","area":"Videos","dest":"","fix_names":true}"#;
+        assert!(serde_json::from_str::<Saved>(old).unwrap().started);
     }
 }

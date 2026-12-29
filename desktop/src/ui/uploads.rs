@@ -3,6 +3,7 @@
 
 use super::widgets::*;
 use crate::app::AppView;
+use crate::subs::is_mkv;
 use crate::theme::Pal;
 use crate::uploads::{UpItem, UpState};
 use deco_core::{Area, fmt_count};
@@ -281,6 +282,20 @@ impl AppView {
                     })
                     .when(*queued, |d| {
                         d.child(pill(pal.primary_container, pal.on_primary_container, "Na fila"))
+                    })
+                    .when(it.has_mkv && !*is_on_hd && !*queued, |d| {
+                        let path = it.path.clone();
+                        d.child(
+                            Button::new(("pc-subs", n))
+                                .icon(Icon::new(Lucide::Captions))
+                                .label("Ajustar legendas")
+                                .ghost()
+                                .small()
+                                .tooltip("Deixar a legenda PT-BR como padrão")
+                                .on_click(
+                                    cx.listener(move |this, _, _, cx| this.open_subs(path.clone(), cx)),
+                                ),
+                        )
                     })
                     .when(!*queued, |d| {
                         d.child(
@@ -636,13 +651,29 @@ impl AppView {
                             .child(format!("{}: {e}", deco_core::base_name(f)))
                     })),
             )
+            .when(
+                matches!(it.state, UpState::Waiting | UpState::Stopped)
+                    && it.plan.as_ref().is_some_and(|p| p.files.iter().any(|f| is_mkv(&f.rel))),
+                |d| {
+                    let (src, locked) = (it.src.clone(), self.subs_locked(&it.src));
+                    d.child(
+                        Button::new(("up-subs", id as usize))
+                            .icon(Icon::new(Lucide::Captions))
+                            .ghost()
+                            .small()
+                            .disabled(locked.is_some())
+                            .tooltip(locked.unwrap_or("Ajustar legendas: PT-BR como padrão"))
+                            .on_click(cx.listener(move |this, _, _, cx| this.open_subs(src.clone(), cx))),
+                    )
+                },
+            )
             .child(
                 Button::new(("up-rm", id as usize))
                     .icon(Icon::new(IconName::Close))
                     .ghost()
                     .small()
                     .disabled(!removable)
-                    .tooltip(if it.is_open() && it.next_file > 0 {
+                    .tooltip(if it.started && it.state != UpState::Done {
                         "Tirar da fila (apaga o .parcial no HD)"
                     } else {
                         "Tirar da fila"

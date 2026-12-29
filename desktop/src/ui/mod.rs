@@ -1,11 +1,12 @@
 //! Janela principal: barra lateral, a página escolhida e as camadas por cima
-//! (confirmação/execução, arquivos soltos, aviso curto).
+//! (confirmação/execução, legendas, arquivos soltos, aviso curto).
 
 mod library;
 mod loose;
 mod maintenance;
 mod settings_page;
 mod sheet;
+mod subs;
 mod uploads;
 pub mod widgets;
 
@@ -44,6 +45,9 @@ impl Render for AppView {
                     .child(div().flex_1().h_full().min_w_0().child(content)),
             )
             .when(self.loose_open && !overlay_open, |d| d.child(self.render_loose(&pal, cx)))
+            .when_some(self.subs.as_ref().filter(|_| !overlay_open), |d, s| {
+                d.child(self.render_subs(&pal, s, cx))
+            })
             .when(overlay_open, |d| d.child(self.render_sheet(&pal, cx)))
             .children(self.message.clone().map(|m| {
                 div().absolute().bottom_6().left_0().right_0().flex().justify_center().child(

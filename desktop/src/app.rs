@@ -160,6 +160,9 @@ pub struct AppView {
     pub form: SettingsForm,
     /// Fila de envio do PC para o HD.
     pub up: UploadQueue,
+    /// Painel "Ajustar legendas", se aberto.
+    pub subs: Option<crate::subs::SubsUi>,
+    pub(crate) subs_session: usize,
     stop: Arc<AtomicBool>,
     message_seq: usize,
     _subs: Vec<Subscription>,
@@ -225,6 +228,8 @@ impl AppView {
             message: None,
             form,
             up: UploadQueue::default(),
+            subs: None,
+            subs_session: 0,
             stop: Arc::new(AtomicBool::new(false)),
             message_seq: 0,
             _subs: subs,

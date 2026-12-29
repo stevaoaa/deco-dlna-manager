@@ -41,7 +41,7 @@ impl Shot {
     fn settle(&mut self) {
         for _ in 0..50 {
             self.cx.run_until_parked();
-            let busy = self.read(|v, _| v.busy());
+            let busy = self.read(|v, _| v.busy() || v.subs_busy());
             if !busy {
                 break;
             }
@@ -62,6 +62,58 @@ impl Shot {
 
 fn sparse(path: &std::path::Path, size: u64) {
     std::fs::File::create(path).unwrap().set_len(size).unwrap();
+}
+
+/// MKV só com legendas: (idioma, nome, padrão, texto).
+fn subs_mkv(path: &std::path::Path, tracks: &[(&str, &str, bool, &str)]) {
+    let mut cmd = std::process::Command::new("mkvmerge");
+    cmd.arg("-q").arg("-o").arg(path);
+    let mut tmp = Vec::new();
+    for (n, (lang, name, default, text)) in tracks.iter().enumerate() {
+        let srt = path.with_extension(format!("{n}.srt"));
+        let cues: String = text
+            .split(". ")
+            .enumerate()
+            .map(|(i, l)| format!("{}\n00:00:{i:02},000 --> 00:00:{i:02},900\n{l}\n\n", i + 1))
+            .collect();
+        std::fs::write(&srt, cues).unwrap();
+        cmd.args(["--language", &format!("0:{lang}"), "--track-name", &format!("0:{name}")]);
+        cmd.args(["--default-track-flag", &format!("0:{}", if *default { "yes" } else { "no" })]).arg(&srt);
+        tmp.push(srt);
+    }
+    assert!(cmd.status().expect("mkvmerge").success());
+    for t in tmp {
+        std::fs::remove_file(t).unwrap();
+    }
+}
+
+/// Série fictícia com as situações que o "Ajustar legendas" trata.
+fn subs_demo(dir: &std::path::Path) {
+    const BR: &str = "Você não sabe o que está fazendo aqui. Eu não vou deixar você sair com ele. A gente tem \
+        que ir embora agora, mas ela não quer. Vocês são muito teimosos. Isso não é um problema meu. Quem foi \
+        que fez isso com a sua casa? Eu estou falando sério, então vai logo";
+    const BR2: &str = "Cê nem faz ideia do que anda aprontando, né. Você fica, ela vai embora. Está ficando \
+        tarde e vocês continuam discutindo com ela. Que gente cabeça-dura. O problema é seu, não meu. Quem \
+        destruiu a sua sala, então? Está achando que é brincadeira";
+    const PT: &str = "Tu não sabes o que estás a fazer aqui. Eu não vou deixar que saias com ele. Tens de ir \
+        embora agora, mas ela não quer. És muito teimoso, de facto. Isso não é um problema meu. Quem foi que \
+        fez isso com a tua casa? Eu estou a falar a sério, então vai";
+    const EN: &str = "You do not know what you are doing here. I will not let you leave with him. We have to go \
+        now, but she does not want to. You are all so stubborn. That is not my problem. Who was it that did \
+        this to your house? I am being serious, so go";
+    let ep = |n: u32| dir.join(format!("Estrela do Norte - {n:02}.mkv"));
+    let en = ("eng", "English (Full)", true, EN);
+    for n in [1, 2, 3] {
+        subs_mkv(&ep(n), &[en, ("por", "", false, BR)]);
+    }
+    subs_mkv(&ep(4), &[en, ("und", "", false, BR)]);
+    subs_mkv(&ep(5), &[("por", "", true, BR), en]);
+    subs_mkv(&ep(6), &[en, ("por", "Opção 1", false, BR), ("por", "Opção 2", false, BR2)]);
+    subs_mkv(&ep(7), &[en, ("por", "", false, PT)]);
+    subs_mkv(&ep(8), &[en]);
+    for n in 9..=12 {
+        subs_mkv(&ep(n), &[("eng", "English (Full)", false, EN), ("por", "Português (Brasil)", true, BR)]);
+    }
 }
 
 fn main() {
@@ -89,6 +141,12 @@ fn main() {
     // Episódios de séries que já estão no HD: o destino é sugerido pelo nome.
     sparse(&dl.join("Frieren.S02E13.1080p.WEB-DL.x265.mkv"), 20 << 20);
     sparse(&dl.join("[SubsPlease] Naruto Shippuden - 501 (1080p).mkv"), 20 << 20);
+    // Legendas para ajustar (precisa do MKVToolNix).
+    let subs = deco_core::mkv::available().then(|| dl.join("Estrela do Norte [1080p]"));
+    if let Some(dir) = &subs {
+        std::fs::create_dir_all(dir).unwrap();
+        subs_demo(dir);
+    }
     std::fs::create_dir_all(dl.join("Breaking Bad")).unwrap();
     sparse(&dl.join("Breaking Bad").join("S05E16.mkv"), 30 << 20);
     std::fs::create_dir_all(dl.join("Sem vídeos")).unwrap();
@@ -193,6 +251,25 @@ fn main() {
     s.save("12-enviar-destino");
     s.act(|v, _, cx| v.toggle_dest_browser(cx));
     s.save("13-enviar-downloads");
+    if let Some(dir) = subs {
+        s.act(|v, _, cx| v.open_subs(dir, cx));
+        s.save("16-legendas-previa");
+        s.act(|v, _, cx| v.toggle_subs_tracks(5, cx));
+        s.save("17-legendas-escolher");
+        s.act(|v, w, cx| {
+            v.choose_sub(5, Some(1), cx);
+            v.set_theme(ThemePref::Light, w, cx);
+        });
+        s.save("18-legendas-previa-claro");
+        s.act(|v, w, cx| {
+            v.set_theme(ThemePref::Dark, w, cx);
+            v.apply_subs(cx);
+        });
+        s.save("19-legendas-resultado");
+        s.act(|v, _, cx| v.close_subs(cx));
+    } else {
+        println!("sem MKVToolNix: prints de legendas pulados");
+    }
     s.act(|v, _, cx| v.add_new_from_pc(cx));
     s.save("14-enviar-fila");
     s.act(|v, _, cx| v.start_uploads(cx));

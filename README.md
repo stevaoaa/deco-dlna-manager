@@ -117,6 +117,9 @@ pasta e se ficam visíveis ou ocultos, e acompanhe a fila com progresso, velocid
 
 - A página mostra o que está na pasta de downloads do PC (por padrão, a pasta **Vídeos** do sistema) e
   ainda não está no HD, para pôr na fila com um clique.
+- **Ajustar legendas** deixa a legenda PT-BR como padrão nos MKVs antes do envio, com prévia por arquivo.
+  Ela é reconhecida pela marcação do arquivo ou, se faltar, pelo texto. Precisa do
+  [MKVToolNix](https://mkvtoolnix.download/) instalado; nenhuma legenda é removida nem o vídeo é regravado.
 - Cada arquivo é gravado como `.parcial` e renomeado no fim: a TV nunca vê vídeo pela metade.
 - Se o envio parar (pausa, queda do Wi-Fi, app fechado), ele continua de onde parou. A fila fica salva.
 - Nomes de pastas com `( ) [ ] ! …` são corrigidos no envio, e a fila mostra o impacto no limite do DLNA.
