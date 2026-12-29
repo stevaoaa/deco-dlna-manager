@@ -23,7 +23,7 @@ sendo assistido, movendo pastas entre `Videos/` e uma pasta oculta `.Arquivo/`. 
 visível cabe no limite.
 
 Primeiro isso virou um script em Python, rodando no PC com o HD montado via SMB
-(está em [`scripts/`](#script-de-pc)). Funcionava, mas exigia ligar o computador para trocar o que
+(está em [`scripts/`](#scripts-de-pc)). Funcionava, mas exigia ligar o computador para trocar o que
 aparece na TV. O app leva o mesmo controle para o celular, mais flexível e na palma da mão.
 
 ## Como funciona
@@ -66,7 +66,7 @@ então os dois podem ser usados alternadamente.
 
 <sub>Prints feitos no emulador com uma biblioteca de demonstração (servidor Samba local), não com um HD real.</sub>
 
-## Script de PC
+## Scripts de PC
 
 `scripts/deco-manager.py` é o script original, que deu origem ao app (guardado para histórico
 e para uso no PC). Ele faz o mesmo pelo terminal, com o HD do Deco montado em `/mnt/deco`, e
@@ -78,6 +78,14 @@ sudo mount -t cifs //$DECO_HOST/$DECO_SHARE /mnt/deco -o guest,uid=$(id -u),gid=
 python3 scripts/deco-manager.py
 ```
 
+`scripts/mkv_manager.py` deu origem ao "Ajustar legendas" do app desktop e também fica como histórico.
+Pelo terminal, troca a legenda padrão e remove faixas de MKVs, um a um ou em lote, gravando cópias em
+`_processados/`. Precisa do MKVToolNix.
+
+```sh
+python3 scripts/mkv_manager.py ~/Vídeos/Serie
+```
+
 ## Estrutura do repositório
 
 | Pasta            | O que é                                                        |
@@ -85,7 +93,7 @@ python3 scripts/deco-manager.py
 | `android/`       | app Android (Kotlin + Jetpack Compose, projeto Gradle)         |
 | `core/`          | núcleo em Rust (`deco-core`): a mesma lógica, sem UI, para o app desktop |
 | `desktop/`       | app desktop em Rust + [GPUI](https://www.gpui.rs) (Linux, Windows e macOS) |
-| `scripts/`       | script de PC original, em Python                               |
+| `scripts/`       | scripts de PC originais, em Python                             |
 | `system-design/` | protótipo da interface e gerador da paleta de cores            |
 | `docs/`          | prints e biblioteca de demonstração (Samba em Docker)          |
 
