@@ -3,6 +3,7 @@
 //!
 //! - [`model`]: áreas, caminhos, regras de nome e o índice em memória;
 //! - [`fs`]: a trait [`fs::Fs`] e a implementação em pasta local;
+//! - [`mkv`]: legenda PT-BR como padrão nos MKVs do PC (MKVToolNix);
 //! - [`smb_fs`]: o compartilhamento do Deco via SMB (feature `smb`);
 //! - [`repo`]: scan, mostrar/ocultar, corrigir/desfazer nomes e reset;
 //! - [`suggest`]: pasta de destino sugerida pelo nome do download;
@@ -10,6 +11,7 @@
 
 pub mod config;
 pub mod fs;
+pub mod mkv;
 pub mod model;
 pub mod repo;
 #[cfg(feature = "smb")]
